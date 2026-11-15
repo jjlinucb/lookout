@@ -32,6 +32,15 @@ turns red if they ever differ.
    a revealing image closes it only when some part scored at or above your
    setting (0.65); below that it is only covered.
 
+## Checking the checks
+
+`python3 -I tools/replant.py` plants one real past bug (the start-equals-end
+curfew, fixed in fc26ea1) and four would-be bugs, one per promise, in a
+throwaway worktree, and expects `./check.sh` to go red on each. All five were
+caught on 2026-11-15 (about 1.5 minutes). Run it after changing a proof or a
+tie-in test. When a bug's code has moved on it reports STALE: delete that
+entry rather than repairing it.
+
 ## Not proved
 
 - The detector and its scores, the cover, how a tab actually gets closed, and website blocking.
