@@ -108,7 +108,7 @@ do_install() {
     # The daemons run the copies in $ROOT, owned by root.
     if [[ $HERE != "$ROOT" ]]; then
         install -m 755 "$HERE/lookout-blocking.sh" "$HERE/common.sh" "$HERE/wifi-login.sh" "$HERE/build-filters.sh" "$ROOT/"
-        install -m 644 "$HERE/AdGuardHome.template.yaml" "$ROOT/"
+        install -m 644 "$HERE/AdGuardHome.template.yaml" "$HERE/curated.txt" "$ROOT/"
     fi
     if [[ ! -f $WORK/AdGuardHome.yaml ]]; then
         local password hash

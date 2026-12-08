@@ -61,7 +61,7 @@ cp assets/Info.plist "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M)" "$APP/Contents/Info.plist"
 "$BIN" --compile-model assets/NudeNet320n.mlpackage "$APP/Contents/Resources/NudeNet320n.mlmodelc"
 cp ../blocking/lookout-blocking.sh ../blocking/common.sh ../blocking/wifi-login.sh ../blocking/build-filters.sh \
-    ../blocking/AdGuardHome.template.yaml "$APP/Contents/Resources/blocking/"
+    ../blocking/AdGuardHome.template.yaml ../blocking/curated.txt "$APP/Contents/Resources/blocking/"
 cp ../watchdog/lookout-watchdog.sh "$APP/Contents/Resources/watchdog/"
 cp ../LICENSE "$APP/Contents/Resources/LICENSE.txt"
 

@@ -3,7 +3,8 @@
 #
 #   build-filters.sh OUT_DIR
 #
-# Writes adult-1.txt, adult-2.txt and adult-3.txt. Each name becomes an
+# Writes adult-1.txt, adult-2.txt and adult-3.txt. adult-1 also carries
+# curated.txt, the hand-picked newer sites the public lists miss. Each name becomes an
 # AdGuard rule (||example.com^), which also blocks every subdomain, so a name
 # whose parent is already listed (here or in an earlier file) is dropped. If
 # every download for a file fails, that file keeps its last version.
@@ -11,9 +12,12 @@
 
 set -uo pipefail
 OUT=${1:?usage: build-filters.sh OUT_DIR}
+HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$OUT"
 
-STAGE_1="https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts
+# curated.txt is Lookout's own hand-picked list, read from beside this script.
+STAGE_1="file://$HERE/curated.txt
+https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/porn-only/hosts
 https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt
 https://raw.githubusercontent.com/Sinfonietta/hostfiles/master/pornography-hosts
 https://raw.githubusercontent.com/4skinSkywalker/Anti-Porn-HOSTS-File/master/HOSTS.txt"
@@ -28,7 +32,7 @@ microsoft.com live.com office.com office365.com windows.net windowsupdate.com gi
 cloudflare.com cloudflare-dns.com akamaized.net akamaihd.net akamai.net amazonaws.com amazon.com wikipedia.org
 wikimedia.org whatsapp.net whatsapp.com zoom.us dropbox.com gmail.com outlook.com bing.com duckduckgo.com
 paypal.com venmo.com chase.com bankofamerica.com wellsfargo.com notion.so slack.com linkedin.com adguard.com
-adtidy.org"
+adtidy.org oisd.nl"
 # Shared platforms: block the listed subdomain, never the platform itself.
 SHARED="blogspot.com tumblr.com wordpress.com github.io vercel.app pages.dev netlify.app wixsite.com
 neocities.org my.id herokuapp.com weebly.com webflow.io"
