@@ -19,6 +19,17 @@ check "lists: safe sites are never blocked" '[[ $out != *google* ]]'
 check "lists: shared platforms keep only the subdomain" '[[ $out == *"||foo.blogspot.com^"* && $out != *"||blogspot.com^"* ]]'
 check "lists: a name in an earlier file isn't repeated" '[[ $out != *seen.example* ]]'
 
+# --- curated list ---
+cur=$(bash -c "source '$T/f.sh'; collapse < '$HERE/curated.txt'")
+check "curated: AI companion and gooning sites become rules" '[[ $cur == *"||nomi.ai^"* && $cur == *"||coomer.su^"* && $cur == *"||chaturbate.com^"* ]]'
+printf "nsfw.oisd.nl\n" > "$T/o.txt"
+obs=$(bash -c "source '$T/f.sh'; collapse < '$T/o.txt'")
+check "lists: the list sources themselves are never blocked" '[[ -z $obs ]]'
+check "lists: downloads skip the family DNS that blocks a source" 'grep -q -- "--doh-url https://1.1.1.1/dns-query" "$HERE/build-filters.sh"'
+check "curated: no safe site slips in" '[[ $cur != *google* && $cur != *github.com* && $cur != *slack.com* ]]'
+check "curated: build-filters reads it in adult-1" 'grep -q "^STAGE_1=\"file://\$HERE/curated.txt" "$HERE/build-filters.sh"'
+check "curated: install and the app bundle carry it" 'grep -q "curated.txt" "$HERE/lookout-blocking.sh" && grep -q "curated.txt" "$HERE/../mac/build_app.sh"'
+
 # --- timeouts ---
 source "$HERE/common.sh"
 start=$SECONDS; with_timeout 1 sleep 5; rc=$?
