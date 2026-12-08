@@ -84,7 +84,9 @@ for stage in 1 2 3; do
     raw=$(mktemp); got=0; total=0
     while IFS= read -r url; do
         total=$((total + 1))
-        if curl -fsSL -m 180 -A lookout-build-filters/1.0 "$url" >> "$raw"; then
+        # Plain Cloudflare DNS for the downloads: the filter's own upstream
+        # (Cloudflare for Families) blocks nsfw.oisd.nl.
+        if curl -fsSL -m 180 --doh-url https://1.1.1.1/dns-query -A lookout-build-filters/1.0 "$url" >> "$raw"; then
             echo >> "$raw"; got=$((got + 1))
         else
             echo "  adult-$stage: skipped $url"
