@@ -97,8 +97,6 @@ for stage in 1 2 3; do
     else
         tmp="$file.tmp"
         { echo "! adult-$stage: $got of $total public lists. Built $(date +%F) by Lookout's build-filters.sh."
-          # Always let the list sources through, even past an older list that blocks them.
-          [[ $stage == 1 ]] && echo "@@||oisd.nl^"
           collapse ${earlier[@]+"${earlier[@]}"} < "$raw"; } > "$tmp"
         mv -f "$tmp" "$file"  # never leave AdGuard a half-written file
         echo "adult-$stage.txt: $(($(wc -l < "$file") - 1)) rules"
