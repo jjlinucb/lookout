@@ -39,7 +39,7 @@ struct Screen {
 
     @Test mutating func stillScreenIsNotRechecked() {
         _ = look(Screen()); _ = look(Screen())
-        #expect(scans.count == 1)
+        #expect(scans.count == 5)
     }
 
     @Test mutating func tinyChangeIsIgnored() {
@@ -47,7 +47,7 @@ struct Screen {
         var cursor = Screen()
         cursor.black(x: 700..<702, y: 400..<420)
         _ = look(cursor)
-        #expect(scans.count == 1)
+        #expect(scans.count == 5)
     }
 
     @Test mutating func smallChangeIsCheckedUpCloseAndPlacedOnScreen() throws {
@@ -81,14 +81,24 @@ struct Screen {
         var dark = Screen()
         dark.black(x: 0..<1600, y: 0..<900)
         _ = look(dark)
-        #expect(scans.count == 2 && scans.last! == nil)
+        #expect(scans.count == 10 && scans[5] == nil)
+    }
+
+    @Test mutating func fullLookAlsoChecksFourTilesUpClose() {
+        var poster = Screen()
+        poster.black(x: 1400..<1500, y: 700..<800)
+        let hits = look(poster)
+        let tiles = scans.compactMap { $0 }
+        #expect(scans.first! == nil && tiles.count == 4)
+        #expect(tiles.allSatisfy { $0.w == 880 && $0.h == 495 })
+        #expect(hits.contains { $0.box.x == 730 && $0.box.y == 415 })
     }
 
     @Test mutating func newDisplaySizeChecksTheWholeScreen() {
         _ = look(Screen())
         let other = Grid(width: 10, height: 10, step: 24, pixels: [UInt8](repeating: 0, count: 300))
         var full = false
-        _ = t.look(display: 0, grid: other, frameWidth: 240, frameHeight: 240) { full = $0 == nil; return [] }
+        _ = t.look(display: 0, grid: other, frameWidth: 240, frameHeight: 240) { if $0 == nil { full = true }; return [] }
         #expect(full)
     }
 }

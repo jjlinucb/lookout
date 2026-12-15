@@ -33,7 +33,9 @@ public struct Grid: Equatable {
 /// clock) is ignored; a small change (a pop-up, an image loading) is checked
 /// up close, which also helps the model, since it shrinks every image to 320
 /// pixels. Hits on unchanged parts are kept, so a still image keeps counting
-/// toward "two frames in a row".
+/// toward "two frames in a row". A full look also checks four overlapping
+/// tiles up close, so a person in a poster or a full-screen video isn't
+/// shrunk past what the model can see.
 public struct ChangeTracker {
     public static let step = 24
     /// A pixel moved when any color channel changed by more than this.
@@ -42,6 +44,9 @@ public struct ChangeTracker {
     public static let minChange = 64
     /// Changes covering this share of the screen get a full look.
     public static let fullShare = 0.4
+
+    /// Each tile's share of the screen's width and height, from each corner.
+    public static let tileShare = 0.55
 
     var last: [Int: Grid] = [:]
     var seen: [Int: [Hit]] = [:]
@@ -58,7 +63,7 @@ public struct ChangeTracker {
         let previous = last[display]
         last[display] = grid
         guard let previous, previous.width == grid.width, previous.height == grid.height else {
-            seen[display] = scan(nil)
+            seen[display] = Self.full(w, h, scan)
             return seen[display]!
         }
         var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
@@ -79,7 +84,7 @@ public struct ChangeTracker {
         let x0 = max(0, (minX - 1) * step), x1 = min(w, (maxX + 2) * step)
         if min(y1 - y0, x1 - x0) < Self.minChange + 2 * step { return seen[display] ?? [] }
         if Double((y1 - y0) * (x1 - x0)) >= Self.fullShare * Double(h * w) {
-            seen[display] = scan(nil)
+            seen[display] = Self.full(w, h, scan)
             return seen[display]!
         }
         let region = Box(x0, y0, x1 - x0, y1 - y0)
@@ -87,5 +92,14 @@ public struct ChangeTracker {
         let kept = (seen[display] ?? []).filter { !$0.box.overlaps(region) }
         seen[display] = kept + fresh
         return seen[display]!
+    }
+
+    /// The whole frame, then the four corner tiles, hits in screen pixels.
+    static func full(_ w: Int, _ h: Int, _ scan: (Box?) -> [Hit]) -> [Hit] {
+        let tw = Int(Double(w) * tileShare), th = Int(Double(h) * tileShare)
+        let tiles = [Box(0, 0, tw, th), Box(w - tw, 0, tw, th), Box(0, h - th, tw, th), Box(w - tw, h - th, tw, th)]
+        return scan(nil) + tiles.flatMap { t in
+            scan(t).map { Hit($0.label, $0.score, Box($0.box.x + t.x, $0.box.y + t.y, $0.box.w, $0.box.h)) }
+        }
     }
 }
