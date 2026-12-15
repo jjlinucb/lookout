@@ -368,6 +368,43 @@ theorem revealing_pair_flags (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat)
     | cons _ _ => rfl
   simp [jstep, hno, hne, hp]
 
+/-! ## The scene model backs the detector (`weigh`) -/
+
+/-- One look's body parts after the scene model has had its say. `scene` is
+the scene share for the same look, or `none` when no scene model is
+installed. Swift: `parts.filter { !revealingClasses.contains($0.label) || share >= sceneBacking }` -/
+def weigh (rev : List Nat) (backing : Nat) (scene : Option Nat) (ps : List (Nat × Nat)) : List (Nat × Nat) :=
+  match scene with
+  | none => ps
+  | some sh => ps.filter (fun h => !rev.contains h.1 || decide (backing ≤ sh))
+
+/-- Promise 8: the scene model can never hide explicit nudity. Whatever it
+says about a look, every part that is not a revealing one comes through. -/
+theorem explicit_never_vetoed (rev : List Nat) (backing : Nat) (scene : Option Nat)
+    (ps : List (Nat × Nat)) (h : Nat × Nat) (hin : h ∈ ps) (hne : rev.contains h.1 = false) :
+    h ∈ weigh rev backing scene ps := by
+  cases scene with
+  | none => exact hin
+  | some sh =>
+    have hnot : ¬ h.1 ∈ rev := by simpa using hne
+    simp [weigh, hin, hnot]
+
+/-- ...it never invents a part... -/
+theorem weigh_only_drops (rev : List Nat) (backing : Nat) (scene : Option Nat)
+    (ps : List (Nat × Nat)) (h : Nat × Nat) (hin : h ∈ weigh rev backing scene ps) : h ∈ ps := by
+  cases scene with
+  | none => exact hin
+  | some sh => exact (List.mem_filter.1 hin).1
+
+/-- ...without a scene model nothing changes, and when the scene agrees
+(its share is at the backing bar or above) every part is kept. -/
+theorem weigh_without_model (rev : List Nat) (backing : Nat) (ps : List (Nat × Nat)) :
+    weigh rev backing none ps = ps := rfl
+
+theorem weigh_backed (rev : List Nat) (backing sh : Nat) (ps : List (Nat × Nat)) (hb : backing ≤ sh) :
+    weigh rev backing (some sh) ps = ps := by
+  simp [weigh, hb]
+
 /-! ## Test vectors for the Swift tie-in -/
 
 def minutes : List Nat := [0, 1, 59, 60, 419, 420, 421, 719, 720, 1259, 1260, 1319, 1320, 1321, 1380, 1438, 1439]
@@ -461,5 +498,17 @@ def judgeLines : List String := Id.run do
       out := s!"judge {en} {rn} {",".intercalate (sq.map fS)} {String.join (os.map oS)}" :: out
   return out.reverse
 
+def weighLines : List String := Id.run do
+  let lists : List (List (Nat × Nat)) := [[], [(0, 500)], [(3, 600)], [(0, 500), (3, 600)], [(3, 600), (4, 700), (1, 460)], [(4, 300), (2, 900)]]
+  let fS (f : List (Nat × Nat)) : String :=
+    if f.isEmpty then "-" else "+".intercalate (f.map fun (p, sc) => s!"{p}:{sc}")
+  let mut out := []
+  for b in [0, 300, 301, 1000] do
+    for sc in [none, some 0, some 299, some 300, some 301, some 1000] do
+      for l in lists do
+        let scS := match sc with | some v => toString v | none => "-"
+        out := s!"weigh {b} {scS} {fS l} {fS (weigh [3, 4] b sc l)}" :: out
+  return out.reverse
+
 def main : IO Unit := do
-  for l in nightLines ++ stateLines ++ redirectLines ++ guardLines ++ closeLines ++ judgeLines do IO.println l
+  for l in nightLines ++ stateLines ++ redirectLines ++ guardLines ++ closeLines ++ judgeLines ++ weighLines do IO.println l

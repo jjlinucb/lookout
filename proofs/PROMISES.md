@@ -39,20 +39,31 @@ turns red if they ever differ.
    jersey in a game) never flags. A strong part always flags at once, and an
    explicit part that stays on screen flags within that many looks, however
    it scores. Two different revealing parts in one look (a bra and a bare
-   belly) flag at once.
+   belly) flag at once, and so does an explicit part with any second part,
+   whether that is a body part or the scene model's "revealing scene".
+
+8. **The scene model can never hide explicit nudity.** With the optional
+   scene model installed, a revealing body part (a covered chest, a bare
+   belly) counts only when the scene model backs it for the same look.
+   Explicit parts always come through, whatever the scene model says. It
+   never invents a part, it changes nothing when it isn't installed, and
+   when it agrees every part is kept.
 
 ## Checking the checks
 
 `python3 -I tools/replant.py` plants one real past bug (the start-equals-end
-curfew, fixed in fc26ea1) and six would-be bugs, in a
+curfew, fixed in fc26ea1) and eight would-be bugs, in a
 throwaway worktree, and expects `./check.sh` to go red on each. All five then were
-caught on 2026-11-15 (about 1.5 minutes); the two for promise 7 were added 2026-12-15. Run it after changing a proof or a
+caught on 2026-11-15 (about 1.5 minutes); the two for promise 7 and two for promise 8 were added 2026-12-15. Run it after changing a proof or a
 tie-in test. When a bug's code has moved on it reports STALE: delete that
 entry rather than repairing it.
 
 ## Not proved
 
-- The detector and its scores, the cover, how a tab actually gets closed, and website blocking.
+- The detector, the scene model and their scores. Lean proves what the rule
+  does with a score, not that a model reads a picture right. That is measured
+  instead, on a held-out test set: see "How well it sees" in the README.
+- The cover, how a tab actually gets closed, and website blocking.
 - Reading "HH:mm" (a bad time reads as midnight) and time zones: the model
   counts minutes, and the tie-in test runs in UTC.
 - Whether the redirect target opens; only which pages are matched.

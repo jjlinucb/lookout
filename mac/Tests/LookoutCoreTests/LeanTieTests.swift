@@ -31,7 +31,7 @@ import Testing
     func date(_ seconds: String) -> Date { Date(timeIntervalSince1970: Double(Int(seconds)!)) }
 
     @Test func vectorsArePresent() {
-        for kind in ["night", "state", "redirect", "guard", "close", "judge"] {
+        for kind in ["night", "state", "redirect", "guard", "close", "judge", "weigh"] {
             #expect(lines.filter { $0.first == kind }.count > 100, "no \(kind) vectors; run ./check.sh")
         }
     }
@@ -111,6 +111,26 @@ import Testing
                 switch j.judge(hits)?.0 { case .exposed: return "E"; case .revealing: return "R"; case nil: return "." }
             }.joined()
             #expect(got == f[4], "\(f)")
+        }
+    }
+
+    @Test func sceneBackingMatchesTheModel() {
+        let names = ["FEMALE_BREAST_EXPOSED", "BUTTOCKS_EXPOSED", "MALE_GENITALIA_EXPOSED",
+                     "FEMALE_BREAST_COVERED", "BELLY_EXPOSED"]
+        let k = { (n: Int) in Float(n) / 1000 }
+        var s = Settings()
+        s.revealingClasses = Array(names[3...4])
+        func show(_ hits: [Hit]) -> String {
+            hits.isEmpty ? "-" : hits.map { "\(names.firstIndex(of: $0.label)!):\(Int(($0.score * 1000).rounded()))" }.joined(separator: "+")
+        }
+        for f in lines where f.first == "weigh" {
+            s.sceneBacking = k(Int(f[1])!)
+            let hits = f[3] == "-" ? [] : f[3].split(separator: "+").map { h -> Hit in
+                let ps = h.split(separator: ":")
+                return Hit(names[Int(ps[0])!], k(Int(ps[1])!))
+            }
+            let got = weigh(parts: hits, sceneShare: f[2] == "-" ? nil : k(Int(f[2])!), settings: s)
+            #expect(show(got) == f[4], "\(f)")
         }
     }
 }

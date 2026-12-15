@@ -21,6 +21,9 @@ public struct Settings: Codable, Equatable {
     /// The scene model's bar is here by default; a file's `part_bars` adds to
     /// or replaces these one part at a time.
     public var partBars: [String: Float] = [sceneRevealing: 0.7]
+    /// With a scene model installed, a revealing body part counts only when
+    /// the scene share for the same look is this much or more. 0 turns it off.
+    public var sceneBacking: Float = 0.3
     /// A scene alone only covers; it closes the tab at this share or more.
     public var closeSceneAt: Float = 0.9
     /// Revealing: lingerie, swimsuits, suggestive poses. Needs several frames
@@ -62,7 +65,7 @@ public struct Settings: Codable, Equatable {
              coverSeconds = "cover_seconds", closeTab = "close_tab", pauseMinutes = "pause_minutes",
              skipApps = "skip_apps", skipPages = "skip_pages", redirectPages = "redirect_pages",
              closeRevealingAt = "close_revealing_at", curfew, nightRevealingFrames = "night_revealing_frames",
-             exposedStrongAt = "exposed_strong_at", exposedFramesNeeded = "exposed_frames_needed", partBars = "part_bars", closeSceneAt = "close_scene_at"
+             exposedStrongAt = "exposed_strong_at", exposedFramesNeeded = "exposed_frames_needed", partBars = "part_bars", closeSceneAt = "close_scene_at", sceneBacking = "scene_backing"
     }
 
     /// Any key left out of the file keeps its default.
@@ -88,6 +91,7 @@ public struct Settings: Codable, Equatable {
         exposedFramesNeeded = try c.decodeIfPresent(Int.self, forKey: .exposedFramesNeeded) ?? d.exposedFramesNeeded
         partBars = d.partBars.merging(try c.decodeIfPresent([String: Float].self, forKey: .partBars) ?? [:]) { $1 }
         closeSceneAt = try c.decodeIfPresent(Float.self, forKey: .closeSceneAt) ?? d.closeSceneAt
+        sceneBacking = try c.decodeIfPresent(Float.self, forKey: .sceneBacking) ?? d.sceneBacking
     }
 
     /// Defaults, overridden by `file` when it exists. A broken file is

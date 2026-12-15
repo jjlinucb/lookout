@@ -8,10 +8,13 @@ import LookoutCore
 actor Worker {
     let detector: Detector
     let scene: SceneModel?
+    let settings: Settings
     var tracker = ChangeTracker()
     private var urlCache: (id: String, at: Date, url: String?) = ("", .distantPast, nil)
 
-    init(detector: Detector, scene: SceneModel?) { (self.detector, self.scene) = (detector, scene) }
+    init(detector: Detector, scene: SceneModel?, settings: Settings) {
+        (self.detector, self.scene, self.settings) = (detector, scene, settings)
+    }
 
     func check(_ frames: [CVPixelBuffer]) -> [Hit] {
         var hits: [Hit] = []
@@ -26,7 +29,10 @@ actor Worker {
                                    width: w, height: h, step: ChangeTracker.step)
             CVPixelBufferUnlockBaseAddress(frame, .readOnly)
             hits += tracker.look(display: i, grid: grid, frameWidth: w, frameHeight: h) { region in
-                detector.scan(frame, region: region) + (scene?.scan(frame, region: region) ?? [])
+                let parts = detector.scan(frame, region: region)
+                guard let scene else { return parts }
+                let said = scene.scan(frame, region: region)
+                return weigh(parts: parts, sceneShare: said.first?.score ?? 0, settings: settings) + said
             }
         }
         return hits
@@ -74,7 +80,7 @@ final class Guard {
         self.log = log
         state = GuardState(log: log, pauseMinutes: settings.pauseMinutes)
         judge = Judge(settings)
-        worker = Worker(detector: detector, scene: scene)
+        worker = Worker(detector: detector, scene: scene, settings: settings)
         cover.onContinue = { [weak self] in self?.dismissed = true }
         lastPass = lastCurfewPass(log.read())
         curfewScreen.onPass = { [weak self] in

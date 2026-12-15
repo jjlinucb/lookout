@@ -59,3 +59,13 @@ public func sceneHits(_ embedding: [Float], words: SceneWords, box: Box) -> [Hit
 public func closingHits(_ hits: [Hit], settings: Settings) -> [Hit] {
     hits.filter { $0.label != sceneRevealing || $0.score >= settings.closeSceneAt }
 }
+
+/// One look's body parts after the scene model has had its say about the
+/// same look. A revealing part (a covered chest, a bare belly) is on any
+/// clothed person too, so it counts only when the scene share is at
+/// `sceneBacking` or more. Explicit parts always come through, and without a
+/// scene model (`sceneShare` nil) nothing changes.
+public func weigh(parts: [Hit], sceneShare: Float?, settings: Settings) -> [Hit] {
+    guard let sceneShare else { return parts }
+    return parts.filter { !settings.revealingClasses.contains($0.label) || sceneShare >= settings.sceneBacking }
+}

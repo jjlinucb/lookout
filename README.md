@@ -106,7 +106,9 @@ want to change, then quit and reopen Lookout. For example:
 | `exposed_threshold` | 0.40 | How sure the detector must be that a part is explicit nudity |
 | `exposed_strong_at` | 0.65 | An explicit part this strong flags at once; below it, a part flags when a second part shows in the same check or it is still there `exposed_frames_needed` checks in a row |
 | `exposed_frames_needed` | 2 | Checks in a row before a middling explicit part counts (1 at curfew) |
-| `part_bars` | none | A bar for one part in place of its kind's threshold, e.g. `{"BUTTOCKS_EXPOSED": 0.5}` |
+| `part_bars` | `{"SCENE_REVEALING": 0.7}` | A bar for one part in place of its kind's threshold, e.g. `{"BUTTOCKS_EXPOSED": 0.5}`. Yours add to the default |
+| `scene_backing` | 0.3 | With the scene model installed, a revealing body part counts only when the scene share for the same look is this much or more. 0 turns it off |
+| `close_scene_at` | 0.9 | A flag from the scene model alone only covers the screen; at this share or more it also closes the tab |
 | `revealing_threshold` | 0.55 | The same for revealing images |
 | `revealing_frames_needed` | 2 | Checks in a row before a revealing image counts, unless two different revealing parts show at once |
 | `cover_seconds` | 3 | How long the cover stays up if you don't press a button |
@@ -188,9 +190,9 @@ working. Its log is `/var/log/lookout-blocking.log`.
   device management, no Mac app can truly lock itself in.
 - **There are no partner reports yet.** The log stays on your Mac. A daily
   encrypted summary for an accountability partner is the next big piece.
-- **The detector makes mistakes.** It misses some things and flags some
-  harmless ones, like skin-coloured art or swimsuit photos. That's what the
-  pause button is for.
+- **The models make mistakes.** They miss some things and flag some harmless
+  ones. That's what the pause button is for. "How well it sees" below has
+  the measured rates.
 - **Only Apple silicon Macs, for now.** A Windows version is planned.
 
 ## How light it is
@@ -234,6 +236,9 @@ The pieces:
 | `mac/Sources/LookoutCore/` | The rules: what counts, what changed, the log. No UI, fully tested. |
 | `mac/Sources/Lookout/` | The app: screen capture (ScreenCaptureKit), the Core ML detector, the cover and the menu. |
 | `mac/assets/NudeNet320n.mlpackage` | NudeNet's 320n detector converted to Core ML by `tools/convert_model.py`. |
+| `mac/assets/local/` | Not in git: the optional stronger models (see below). |
+| `mac/assets/scene-words-src.json` | The phrases the scene model compares a picture to. |
+| `tools/eval/` | Builds and scores the test set behind "How well it sees". |
 | `blocking/` | The website-blocking scripts the app runs. `blocking/test.sh` tests them without changing anything. |
 | `proofs/` | Lean proofs of the curfew, redirect, pause and tab-closing rules, tied to the Swift code by `LeanTieTests.swift`. |
 | `watchdog/` | The helper that reopens Lookout if it's quit, and its tests. |
@@ -243,12 +248,61 @@ To try the website blocking without touching your Mac's DNS or using sudo:
 `blocking/lookout-blocking.sh install --test` runs AdGuard Home on port 5355
 in your user folder. Stop it with `blocking/lookout-blocking.sh test-stop`.
 
+## Stronger models (optional)
+
+Out of the box Lookout uses NudeNet's smallest detector, which knows body
+parts but not what a picture is of: it misses a lace dress and flags a jersey.
+Two bigger models fix most of that. Neither is in this repo (size, and Apple's
+licence), so you fetch them once into `mac/assets/local/` and rebuild.
+
+1. **The bigger detector.** `gh release download v3.4-weights -R notAI-tech/NudeNet -p 640m.onnx`,
+   then `python3 -I tools/convert_model.py 640m.onnx mac/assets/local/NudeNet640m.mlpackage 640`.
+2. **The scene model.** From [apple/coreml-mobileclip](https://huggingface.co/apple/coreml-mobileclip)
+   take `mobileclip_s2_image.mlpackage` and `mobileclip_s2_text.mlpackage`.
+   Copy the image one to `mac/assets/local/SceneImage.mlpackage`, then turn
+   the phrases into numbers with the text one:
+   `python3 -I tools/make_scene_words.py mac/assets/scene-words-src.json mobileclip_s2_text.mlpackage mobileclip_s2 mac/assets/local/scene-words.json`.
+   The app only ever runs the image half.
+3. `mac/build_app.sh --install`. `Lookout --scan-image FILE` prints what both
+   models say about one picture.
+
+The scene model matches a look against phrases like "a woman in lingerie",
+"cheerleaders in short skirts" and "a football game", and reports the share
+that fell on the revealing ones as one more part, `SCENE_REVEALING`. The same
+proved rule weighs it beside the body parts. Edit the phrases and rerun step 2
+to change what it looks for. Everything still runs on your Mac.
+
+### How well it sees
+
+Lean proves what the rule does with a score. Whether a model
+reads a picture right can only be measured, so `tools/eval/` builds a test
+set: 539 pictures from Wikimedia Commons, labelled by their category. 178
+should flag (lingerie, bikinis, cheerleaders, cleavage, corsets) and 361
+should not (football, basketball, chess, tennis, meetings, screenshots,
+portraits, brides, dresses, ballet and more). Each picture is turned into the
+models' numbers and deleted; only the numbers are kept. The rule was tuned on
+three fifths and scored once on the 212 held out (2026-12-15):
+
+| | Caught | False alarms |
+|---|---|---|
+| Small detector alone | 38 of 85 (45%) | 6 of 127 (5%) |
+| Both stronger models, picture up close | 79 of 85 (93%) | 9 of 127 (7%) |
+| Both stronger models, picture small on a big screen | 62 of 85 (73%) | 14 of 127 (11%) |
+
+Chess, meetings, screenshots, websites, football and landscapes raised no
+false alarm; most false alarms were women's dresses and portraits.
+Cheerleaders shown small were the weakest catch (11 of 22). The category is
+the label and nobody checked each picture, so some "false alarms" may be
+pictures that deserve a flag, and the other way round.
+
 ## License and credits
 
 Lookout is free software under the [GNU AGPL-3.0](LICENSE).
 
 - The detector is [NudeNet](https://github.com/notAI-tech/NudeNet) by
   notAI-tech (AGPL-3.0), converted to Core ML.
+- The optional scene model is Apple's [MobileCLIP](https://github.com/apple/ml-mobileclip),
+  under Apple's own licence; Lookout doesn't ship it.
 - Website blocking uses [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome)
   (GPL-3.0), downloaded from AdGuard's own releases at setup, and
   [Cloudflare for Families](https://one.one.one.one/family/).

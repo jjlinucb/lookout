@@ -47,6 +47,15 @@ BUGS = [
      "mac/Sources/LookoutCore/Rules.swift",
      "let paired = Set(revealing.map(\\.label)).count >= 2", "let paired = false",
      "two revealing parts in one look wait for a second look"),
+    ("scene-vetoes-explicit", "would-be (promise 8)",
+     "mac/Sources/LookoutCore/Scene.swift",
+     "return parts.filter { !settings.revealingClasses.contains($0.label) || sceneShare >= settings.sceneBacking }",
+     "return parts.filter { _ in sceneShare >= settings.sceneBacking }",
+     "the scene model drops explicit parts it doesn't back"),
+    ("backing-bar-off-by-one", "would-be (promise 8)",
+     "mac/Sources/LookoutCore/Scene.swift",
+     "|| sceneShare >= settings.sceneBacking }", "|| sceneShare > settings.sceneBacking }",
+     "a scene share exactly at the backing bar doesn't back a part"),
 ]
 
 repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,

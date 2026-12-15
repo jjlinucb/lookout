@@ -1,5 +1,6 @@
 import AppKit
 import CoreML
+import LookoutCore
 
 // Lookout: a menu bar app that checks the screen on this Mac, covers explicit
 // images, and keeps a local log. Nothing it sees ever leaves the Mac.
@@ -29,7 +30,11 @@ if args.count == 3, args[1] == "--scan-image" {
         FileHandle.standardError.write(Data("could not load the model or the image\n".utf8))
         exit(1)
     }
-    for hit in detector.scan(frame, region: nil) + (Models.scene()?.scan(frame, region: nil) ?? []) {
+    // As the guard weighs one look: the scene model backs the revealing parts.
+    let parts = detector.scan(frame, region: nil), said = Models.scene()?.scan(frame, region: nil)
+    let settings = Settings.load(from: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Lookout/settings.json"))
+    for hit in weigh(parts: parts, sceneShare: said.map { $0.first?.score ?? 0 }, settings: settings) + (said ?? []) {
         print(hit.label, String(format: "%.2f", hit.score), hit.box.x, hit.box.y, hit.box.w, hit.box.h)
     }
     exit(0)
