@@ -18,12 +18,16 @@ public struct Settings: Codable, Equatable {
     public var exposedFramesNeeded = 2
     /// A bar for one part, in place of its kind's threshold:
     /// {"BUTTOCKS_EXPOSED": 0.5, "FEMALE_BREAST_COVERED": 0.6}.
-    public var partBars: [String: Float] = [:]
+    /// The scene model's bar is here by default; a file's `part_bars` adds to
+    /// or replaces these one part at a time.
+    public var partBars: [String: Float] = [sceneRevealing: 0.7]
+    /// A scene alone only covers; it closes the tab at this share or more.
+    public var closeSceneAt: Float = 0.9
     /// Revealing: lingerie, swimsuits, suggestive poses. Needs several frames
     /// in a row so a single misread doesn't close a tab, unless two different
     /// revealing parts show in the same look (a bra and a bare belly).
     public var revealingClasses = ["FEMALE_BREAST_COVERED", "FEMALE_GENITALIA_COVERED",
-                                   "BUTTOCKS_COVERED", "ANUS_COVERED", "BELLY_EXPOSED"]
+                                   "BUTTOCKS_COVERED", "ANUS_COVERED", "BELLY_EXPOSED", sceneRevealing]
     public var revealingThreshold: Float = 0.55
     public var revealingFramesNeeded = 2
     /// How long the cover stays up if nobody presses a button.
@@ -58,7 +62,7 @@ public struct Settings: Codable, Equatable {
              coverSeconds = "cover_seconds", closeTab = "close_tab", pauseMinutes = "pause_minutes",
              skipApps = "skip_apps", skipPages = "skip_pages", redirectPages = "redirect_pages",
              closeRevealingAt = "close_revealing_at", curfew, nightRevealingFrames = "night_revealing_frames",
-             exposedStrongAt = "exposed_strong_at", exposedFramesNeeded = "exposed_frames_needed", partBars = "part_bars"
+             exposedStrongAt = "exposed_strong_at", exposedFramesNeeded = "exposed_frames_needed", partBars = "part_bars", closeSceneAt = "close_scene_at"
     }
 
     /// Any key left out of the file keeps its default.
@@ -82,7 +86,8 @@ public struct Settings: Codable, Equatable {
         nightRevealingFrames = try c.decodeIfPresent(Int.self, forKey: .nightRevealingFrames) ?? d.nightRevealingFrames
         exposedStrongAt = try c.decodeIfPresent(Float.self, forKey: .exposedStrongAt) ?? d.exposedStrongAt
         exposedFramesNeeded = try c.decodeIfPresent(Int.self, forKey: .exposedFramesNeeded) ?? d.exposedFramesNeeded
-        partBars = try c.decodeIfPresent([String: Float].self, forKey: .partBars) ?? d.partBars
+        partBars = d.partBars.merging(try c.decodeIfPresent([String: Float].self, forKey: .partBars) ?? [:]) { $1 }
+        closeSceneAt = try c.decodeIfPresent(Float.self, forKey: .closeSceneAt) ?? d.closeSceneAt
     }
 
     /// Defaults, overridden by `file` when it exists. A broken file is

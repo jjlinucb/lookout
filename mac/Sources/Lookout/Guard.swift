@@ -7,10 +7,11 @@ import LookoutCore
 /// talking to browsers. Only coarse samples of the screen are kept.
 actor Worker {
     let detector: Detector
+    let scene: SceneModel?
     var tracker = ChangeTracker()
     private var urlCache: (id: String, at: Date, url: String?) = ("", .distantPast, nil)
 
-    init(detector: Detector) { self.detector = detector }
+    init(detector: Detector, scene: SceneModel?) { (self.detector, self.scene) = (detector, scene) }
 
     func check(_ frames: [CVPixelBuffer]) -> [Hit] {
         var hits: [Hit] = []
@@ -25,7 +26,7 @@ actor Worker {
                                    width: w, height: h, step: ChangeTracker.step)
             CVPixelBufferUnlockBaseAddress(frame, .readOnly)
             hits += tracker.look(display: i, grid: grid, frameWidth: w, frameHeight: h) { region in
-                detector.scan(frame, region: region)
+                detector.scan(frame, region: region) + (scene?.scan(frame, region: region) ?? [])
             }
         }
         return hits
@@ -68,12 +69,12 @@ final class Guard {
     private var dismissed = false
     private var warnedNoPermission = Date.distantPast
 
-    init(settings: Settings, log: EventLog, detector: Detector) {
+    init(settings: Settings, log: EventLog, detector: Detector, scene: SceneModel?) {
         self.settings = settings
         self.log = log
         state = GuardState(log: log, pauseMinutes: settings.pauseMinutes)
         judge = Judge(settings)
-        worker = Worker(detector: detector)
+        worker = Worker(detector: detector, scene: scene)
         cover.onContinue = { [weak self] in self?.dismissed = true }
         lastPass = lastCurfewPass(log.read())
         curfewScreen.onPass = { [weak self] in
@@ -193,7 +194,7 @@ final class Guard {
         cover.show("Blocked. That was taken off your screen.", pauseMinutes: Int(settings.pauseMinutes),
                    backgrounds: backgrounds)
         var action = "covered only"
-        if shouldClose(verdict, reasons, settings: settings), let app { action = await worker.close(app) }
+        if shouldClose(verdict, closingHits(reasons, settings: settings), settings: settings), let app { action = await worker.close(app) }
         log.append(Event(verdict: verdict.rawValue, app: app?.localizedName ?? "", domain: site, action: action, hits: reasons))
         let until = Date().addingTimeInterval(settings.coverSeconds)
         while !dismissed && Date() < until { try? await Task.sleep(nanoseconds: 100_000_000) }

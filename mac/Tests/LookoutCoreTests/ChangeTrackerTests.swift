@@ -129,4 +129,28 @@ struct Screen {
         let hits = decodeDetections(out, candidates: n, imageWidth: 320, imageHeight: 100)
         #expect(hits[0].box == Box(290, 0, 30, 40))  // like NudeNet: the top is clipped, the height is not shrunk
     }
+
+    /// A scene hit on a tile: a change inside that tile rechecks the tile, so
+    /// the hit stays while the scene does and goes when it goes.
+    @Test func sceneHitIsRecheckedWhenItsTileChanges() {
+        var sceneThere = true
+        var boxes: [Box?] = []
+        var tr = ChangeTracker()
+        func look(_ s: Screen) -> [Hit] {
+            tr.look(display: 0, grid: s.grid, frameWidth: s.w, frameHeight: s.h) { region in
+                boxes.append(region)
+                guard let region, region.w == 880, region.x == 0, region.y == 0 else { return [] }
+                return sceneThere ? [Hit(sceneRevealing, 0.9, Box(0, 0, region.w, region.h))] : []
+            }
+        }
+        #expect(look(Screen()).map(\.label) == [sceneRevealing])
+        var popup = Screen()
+        popup.black(x: 100..<400, y: 100..<300)
+        #expect(look(popup).map(\.label) == [sceneRevealing])
+        #expect(boxes.last! == Box(0, 0, 880, 495))
+        sceneThere = false
+        var other = Screen()
+        other.black(x: 150..<450, y: 150..<350)
+        #expect(look(other).isEmpty)
+    }
 }

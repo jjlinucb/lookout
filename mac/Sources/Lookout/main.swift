@@ -22,14 +22,14 @@ if args.count == 4, args[1] == "--compile-model" {
 // `Lookout --scan-image FILE`: run the detector on one picture and print what
 // it finds, to check the model without anything on screen.
 if args.count == 3, args[1] == "--scan-image" {
-    guard let model = Bundle.main.url(forResource: "NudeNet320n", withExtension: "mlmodelc"),
-          let detector = try? Detector(bundled: model, cache: FileManager.default.temporaryDirectory),
+    guard let (model, size) = try? Models.detector(),
+          let detector = try? Detector(bundled: model, cache: FileManager.default.temporaryDirectory, size: size),
           let image = NSImage(contentsOfFile: args[2])?.cgImage(forProposedRect: nil, context: nil, hints: nil),
           let frame = pixelBuffer(from: image) else {
         FileHandle.standardError.write(Data("could not load the model or the image\n".utf8))
         exit(1)
     }
-    for hit in detector.scan(frame, region: nil) {
+    for hit in detector.scan(frame, region: nil) + (Models.scene()?.scan(frame, region: nil) ?? []) {
         print(hit.label, String(format: "%.2f", hit.score), hit.box.x, hit.box.y, hit.box.w, hit.box.h)
     }
     exit(0)

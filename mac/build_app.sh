@@ -60,6 +60,15 @@ cp "$BIN" "$APP/Contents/MacOS/Lookout"
 cp assets/Info.plist "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(date +%Y%m%d.%H%M)" "$APP/Contents/Info.plist"
 "$BIN" --compile-model assets/NudeNet320n.mlpackage "$APP/Contents/Resources/NudeNet320n.mlmodelc"
+# Optional bigger models in assets/local (not in git; see README "Stronger models").
+# The bigger detector replaces the small one; the scene model adds to it.
+if [ -d assets/local/NudeNet640m.mlpackage ]; then
+    "$BIN" --compile-model assets/local/NudeNet640m.mlpackage "$APP/Contents/Resources/NudeNet640m.mlmodelc"
+fi
+if [ -d assets/local/SceneImage.mlpackage ] && [ -f assets/local/scene-words.json ]; then
+    "$BIN" --compile-model assets/local/SceneImage.mlpackage "$APP/Contents/Resources/SceneImage.mlmodelc"
+    cp assets/local/scene-words.json "$APP/Contents/Resources/scene-words.json"
+fi
 cp ../blocking/lookout-blocking.sh ../blocking/common.sh ../blocking/wifi-login.sh ../blocking/build-filters.sh \
     ../blocking/AdGuardHome.template.yaml ../blocking/curated.txt "$APP/Contents/Resources/blocking/"
 cp ../watchdog/lookout-watchdog.sh "$APP/Contents/Resources/watchdog/"

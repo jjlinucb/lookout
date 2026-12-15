@@ -31,10 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let settings = Settings.load(from: Self.support.appendingPathComponent("settings.json"))
         do {
-            let model = Bundle.main.url(forResource: "NudeNet320n", withExtension: "mlmodelc")
-                ?? Bundle.main.url(forResource: "NudeNet320n", withExtension: "mlpackage")
-            guard let model else { throw NSError(domain: "Lookout", code: 2, userInfo: [NSLocalizedDescriptionKey: "model missing"]) }
-            let g = Guard(settings: settings, log: log, detector: try Detector(bundled: model, cache: Self.support))
+            let (model, size) = try Models.detector()
+            let g = Guard(settings: settings, log: log, detector: try Detector(bundled: model, cache: Self.support, size: size),
+                          scene: Models.scene())
             g.onStateChange = { [weak self] in self?.rebuildMenu() }
             guardian = g
         } catch {

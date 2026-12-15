@@ -3,24 +3,26 @@ import CoreVideo
 import Foundation
 import LookoutCore
 
-/// NudeNet's 320n detector, converted to Core ML, on the Neural Engine when
-/// the Mac has one. Images go in as they do in NudeNet: padded to a square at
-/// the right and bottom with black, then shrunk to 320 x 320.
+/// A NudeNet detector (640m when bundled, else 320n), converted to Core ML,
+/// on the Neural Engine when the Mac has one. Images go in as they do in
+/// NudeNet: padded to a square at the right and bottom with black, then
+/// shrunk to `size` x `size`.
 final class Detector {
-    static let size = 320
+    let size: Int
     let model: MLModel
     private var input: CVPixelBuffer
 
     /// Loads the compiled model, compiling the bundled .mlpackage once and
     /// keeping the result in `cache` (the build compiles it when it can).
-    init(bundled: URL, cache: URL) throws {
+    init(bundled: URL, cache: URL, size: Int = 320) throws {
+        self.size = size
         let compiled: URL
         if bundled.pathExtension == "mlmodelc" {
             compiled = bundled
         } else {
             let stamp = (try? FileManager.default.attributesOfItem(atPath: bundled.path)[.modificationDate] as? Date)
                 .map { Int($0.timeIntervalSince1970) } ?? 0
-            compiled = cache.appendingPathComponent("NudeNet320n-\(stamp).mlmodelc")
+            compiled = cache.appendingPathComponent("\(bundled.deletingPathExtension().lastPathComponent)-\(stamp).mlmodelc")
             if !FileManager.default.fileExists(atPath: compiled.path) {
                 try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
                 let tmp = try MLModel.compileModel(at: bundled)
@@ -32,7 +34,7 @@ final class Detector {
         config.computeUnits = .all
         model = try MLModel(contentsOf: compiled, configuration: config)
         var pb: CVPixelBuffer?
-        CVPixelBufferCreate(nil, Self.size, Self.size, kCVPixelFormatType_32BGRA,
+        CVPixelBufferCreate(nil, size, size, kCVPixelFormatType_32BGRA,
                             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pb)
         guard let pb else { throw NSError(domain: "Lookout", code: 1) }
         input = pb
@@ -58,7 +60,7 @@ final class Detector {
         // and the thresholds tuned on them carry over. NudeNet's loader also
         // swaps red and blue (cvtColor RGBA2BGR on a 3-channel image), so the
         // model has always seen blue in its red slot; the swap is copied here.
-        let side = max(r.w, r.h), scale = Float(side) / Float(Self.size)
+        let side = max(r.w, r.h), scale = Float(side) / Float(size)
         let s = src.assumingMemoryBound(to: UInt8.self) + r.y * srcRow + r.x * 4
         let d = dst.assumingMemoryBound(to: UInt8.self)
         func axis(_ i: Int, _ limit: Int) -> (Int, Int, Float) {
@@ -66,11 +68,11 @@ final class Detector {
             let i0 = min(Int(f), side - 1), i1 = min(i0 + 1, side - 1)
             return (i0, i1, f - Float(i0))
         }
-        let xs = (0..<Self.size).map { axis($0, r.w) }, ys = (0..<Self.size).map { axis($0, r.h) }
-        for oy in 0..<Self.size {
+        let xs = (0..<size).map { axis($0, r.w) }, ys = (0..<size).map { axis($0, r.h) }
+        for oy in 0..<size {
             let (y0, y1, wy) = ys[oy]
             let row = d + oy * dstRow
-            for ox in 0..<Self.size {
+            for ox in 0..<size {
                 let (x0, x1, wx) = xs[ox]
                 for c in 0..<3 {
                     // Outside the region is the black padding.
@@ -86,7 +88,7 @@ final class Detector {
         guard let out = try? model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": input])),
               let arr = out.featureValue(for: "detections")?.multiArrayValue else { return [] }
         let n = arr.shape[2].intValue
-        return decodeDetections(Self.floats(arr), candidates: n, imageWidth: r.w, imageHeight: r.h)
+        return decodeDetections(Detector.floats(arr), candidates: n, imageWidth: r.w, imageHeight: r.h, modelSize: size)
     }
 
     /// The [1, 22, n] output as plain floats, channels first.

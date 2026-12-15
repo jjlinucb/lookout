@@ -349,6 +349,14 @@ theorem staying_flags (c : JCfg) (fs : List (List (Nat × Nat))) (s : Nat × Nat
         · simp only [List.length_cons] at hlen ⊢; omega
         · simp
 
+/-- An explicit part with any second part in the same look, explicit or
+revealing, a body part or a scene, flags at once. -/
+theorem pair_flags (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat))
+    (hne : (hs.filter (isE c)).isEmpty = false)
+    (hp : 2 ≤ parts (hs.filter (isE c) ++ hs.filter (isR c))) :
+    (jstep c s hs).2 = some .exposed := by
+  simp [jstep, hne, hp]
+
 /-- Two different revealing parts in one look (a bra and a bare belly) flag
 at once. -/
 theorem revealing_pair_flags (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat))

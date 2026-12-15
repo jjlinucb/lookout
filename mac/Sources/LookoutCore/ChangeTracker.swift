@@ -88,9 +88,19 @@ public struct ChangeTracker {
             return seen[display]!
         }
         let region = Box(x0, y0, x1 - x0, y1 - y0)
-        let fresh = scan(region).map { Hit($0.label, $0.score, Box($0.box.x + x0, $0.box.y + y0, $0.box.w, $0.box.h)) }
-        let kept = (seen[display] ?? []).filter { !$0.box.overlaps(region) }
-        seen[display] = kept + fresh
+        func placed(_ hits: [Hit], _ at: Box) -> [Hit] {
+            hits.map { Hit($0.label, $0.score, Box($0.box.x + at.x, $0.box.y + at.y, $0.box.w, $0.box.h)) }
+        }
+        let fresh = placed(scan(region), region)
+        let before = seen[display] ?? []
+        let kept = before.filter { !$0.box.overlaps(region) }
+        // A scene hit covers a whole tile. When something changed inside its
+        // tile, look at that tile again: the scene may be gone, or still there.
+        var tiles: [Box] = []
+        for h in before where h.label == sceneRevealing && h.box.overlaps(region) && h.box != region
+            && !tiles.contains(h.box) { tiles.append(h.box) }
+        let again = tiles.flatMap { t in placed(scan(t), t).filter { $0.label == sceneRevealing } }
+        seen[display] = kept + fresh + again
         return seen[display]!
     }
 
