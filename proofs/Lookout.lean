@@ -250,6 +250,116 @@ theorem revealing_closes_iff (closeAt : Nat) (scores : List Nat) (h : 0 < closeA
   simp only [shouldClose, maxScore]
   simp [le_foldl_max]; omega
 
+/-! ## What counts as a hit (`Judge`) -/
+
+/-- Parts are numbered, scores are thousandths. `bar` is each part's bar
+(`partBars`, else its kind's threshold). `expNeed` and `revNeed` are the
+looks in a row each kind needs. -/
+structure JCfg where
+  exp : List Nat
+  rev : List Nat
+  bar : Nat → Nat
+  strong : Nat
+  expNeed : Nat
+  revNeed : Nat
+
+/-- Swift: `classes.contains(h.label) && h.score >= bar` -/
+def isE (c : JCfg) (h : Nat × Nat) : Bool := c.exp.contains h.1 && decide (c.bar h.1 ≤ h.2)
+def isR (c : JCfg) (h : Nat × Nat) : Bool := c.rev.contains h.1 && decide (c.bar h.1 ≤ h.2)
+
+/-- Swift: `Set(hits.map(\.label)).count` -/
+def parts (l : List (Nat × Nat)) : Nat := (l.map Prod.fst).eraseDups.length
+
+/-- One look. The state is (explicit streak, revealing streak). -/
+def jstep (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat)) : (Nat × Nat) × Option V :=
+  if !(hs.filter (isE c)).isEmpty then
+    if (hs.filter (isE c)).any (fun h => decide (c.strong ≤ h.2)) ||
+        decide (2 ≤ parts (hs.filter (isE c) ++ hs.filter (isR c))) || decide (c.expNeed ≤ s.1 + 1)
+    then ((0, 0), some .exposed) else ((s.1 + 1, 0), none)
+  else if !(hs.filter (isR c)).isEmpty then
+    if decide (2 ≤ parts (hs.filter (isR c))) || decide (c.revNeed ≤ s.2 + 1)
+    then ((0, 0), some .revealing) else ((0, s.2 + 1), none)
+  else ((0, 0), none)
+
+/-- What each look of a run decides. -/
+def jrun (c : JCfg) : Nat × Nat → List (List (Nat × Nat)) → List (Option V)
+  | _, [] => []
+  | s, f :: fs => (jstep c s f).2 :: jrun c (jstep c s f).1 fs
+
+/-- Promise 7: an explicit flag always has a reason: a part at or above the
+strong bar, a second part in the same look, or enough looks in a row. A lone,
+middling, one-look misread never flags when two looks are needed. -/
+theorem exposed_has_reason (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat))
+    (h : (jstep c s hs).2 = some .exposed) :
+    (∃ x ∈ hs, isE c x = true ∧ c.strong ≤ x.2) ∨
+      2 ≤ parts (hs.filter (isE c) ++ hs.filter (isR c)) ∨ c.expNeed ≤ s.1 + 1 := by
+  unfold jstep at h
+  split at h
+  · split at h
+    · rename_i h1
+      simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true, List.mem_filter] at h1
+      rcases h1 with (⟨x, ⟨hx, he⟩, hs'⟩ | h2) | h3
+      · exact Or.inl ⟨x, hx, he, hs'⟩
+      · exact Or.inr (Or.inl h2)
+      · exact Or.inr (Or.inr h3)
+    · simp at h
+  · split at h
+    · split at h <;> simp at h
+    · simp at h
+
+/-- ...a strong explicit part flags at once... -/
+theorem strong_flags (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat)) (x : Nat × Nat)
+    (hx : x ∈ hs) (he : isE c x = true) (hst : c.strong ≤ x.2) :
+    (jstep c s hs).2 = some .exposed := by
+  have hne : (hs.filter (isE c)).isEmpty = false := by
+    cases hq : hs.filter (isE c) with
+    | nil => have := List.mem_filter.2 ⟨hx, he⟩; rw [hq] at this; simp at this
+    | cons _ _ => rfl
+  have hany : (hs.filter (isE c)).any (fun h => decide (c.strong ≤ h.2)) = true :=
+    List.any_eq_true.2 ⟨x, List.mem_filter.2 ⟨hx, he⟩, by simp [hst]⟩
+  simp [jstep, hne, hany]
+
+/-- ...and an explicit part that stays on screen flags within `expNeed` looks:
+however it scores, it cannot outlast the streak. -/
+theorem staying_flags (c : JCfg) (fs : List (List (Nat × Nat))) (s : Nat × Nat)
+    (hall : ∀ f ∈ fs, (f.filter (isE c)).isEmpty = false)
+    (hlen : c.expNeed ≤ s.1 + fs.length) (hpos : fs ≠ []) :
+    some .exposed ∈ jrun c s fs := by
+  induction fs generalizing s with
+  | nil => exact absurd rfl hpos
+  | cons f rest ih =>
+    have hf := hall f (List.mem_cons_self ..)
+    simp only [jrun, List.mem_cons]
+    by_cases hflag : (jstep c s f).2 = some .exposed
+    · exact Or.inl hflag.symm
+    · right
+      have hstep : jstep c s f = ((s.1 + 1, 0), none) := by
+        simp only [jstep, hf, Bool.not_false, ite_true] at hflag ⊢
+        split <;> simp_all
+      cases rest with
+      | nil =>
+        exfalso; apply hflag
+        simp only [jstep, hf, Bool.not_false, ite_true]
+        simp only [List.length_cons, List.length_nil] at hlen
+        simp [show c.expNeed ≤ s.1 + 1 by omega]
+      | cons g gs =>
+        rw [hstep]
+        apply ih
+        · intro f' hf'; exact hall f' (List.mem_cons_of_mem _ hf')
+        · simp only [List.length_cons] at hlen ⊢; omega
+        · simp
+
+/-- Two different revealing parts in one look (a bra and a bare belly) flag
+at once. -/
+theorem revealing_pair_flags (c : JCfg) (s : Nat × Nat) (hs : List (Nat × Nat))
+    (hno : (hs.filter (isE c)).isEmpty = true) (hp : 2 ≤ parts (hs.filter (isR c))) :
+    (jstep c s hs).2 = some .revealing := by
+  have hne : (hs.filter (isR c)).isEmpty = false := by
+    cases hq : hs.filter (isR c) with
+    | nil => rw [hq] at hp; simp [parts] at hp
+    | cons _ _ => rfl
+  simp [jstep, hno, hne, hp]
+
 /-! ## Test vectors for the Swift tie-in -/
 
 def minutes : List Nat := [0, 1, 59, 60, 419, 420, 421, 719, 720, 1259, 1260, 1319, 1320, 1321, 1380, 1438, 1439]
@@ -325,5 +435,23 @@ def closeLines : List String := Id.run do
           out := s!"close {ct} {a} {vS} {lS} {shouldClose ct a v l}" :: out
   return out.reverse
 
+/-- Parts 0-2 explicit, 3-4 revealing; part 1 has its own bar of 500. -/
+def jcfg (en rn : Nat) : JCfg :=
+  ⟨[0, 1, 2], [3, 4], fun p => if p = 1 then 500 else if p ≤ 2 then 450 else 550, 650, en, rn⟩
+
+def judgeLines : List String := Id.run do
+  let frames : List (List (Nat × Nat)) := [[], [(0, 449)], [(0, 450)], [(0, 700)], [(1, 480)], [(1, 520)],
+    [(0, 460), (1, 520)], [(0, 460), (0, 470)], [(3, 560)], [(3, 560), (4, 600)], [(0, 460), (3, 560)], [(3, 540)]]
+  let fS (f : List (Nat × Nat)) : String :=
+    if f.isEmpty then "-" else "+".intercalate (f.map fun (p, sc) => s!"{p}:{sc}")
+  let oS : Option V → String | some .exposed => "E" | some .revealing => "R" | none => "."
+  let seqs := frames.flatMap fun a => frames.flatMap fun b => frames.map ([a, b, ·])
+  let mut out := []
+  for (en, rn) in [(2, 2), (1, 2), (3, 1)] do
+    for sq in seqs do
+      let os := jrun (jcfg en rn) (0, 0) sq
+      out := s!"judge {en} {rn} {",".intercalate (sq.map fS)} {String.join (os.map oS)}" :: out
+  return out.reverse
+
 def main : IO Unit := do
-  for l in nightLines ++ stateLines ++ redirectLines ++ guardLines ++ closeLines do IO.println l
+  for l in nightLines ++ stateLines ++ redirectLines ++ guardLines ++ closeLines ++ judgeLines do IO.println l

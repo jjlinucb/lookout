@@ -39,6 +39,14 @@ BUGS = [
      "mac/Sources/LookoutCore/Curfew.swift",
      "if let lastPass, date >= lastPass, ", "if let lastPass, ",
      "a working-late pass dated in the future counts"),
+    ("strong-waits", "would-be (promise 7)",
+     "mac/Sources/LookoutCore/Rules.swift",
+     "guard strong || paired || exposedStreak >= needed", "guard paired || exposedStreak >= needed",
+     "a strong explicit part waits for a second look"),
+    ("bra-and-belly-wait", "would-be (promise 7)",
+     "mac/Sources/LookoutCore/Rules.swift",
+     "let paired = Set(revealing.map(\\.label)).count >= 2", "let paired = false",
+     "two revealing parts in one look wait for a second look"),
 ]
 
 repo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,

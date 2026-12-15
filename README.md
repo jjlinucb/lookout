@@ -103,9 +103,12 @@ want to change, then quit and reopen Lookout. For example:
 | Key | Default | What it does |
 |---|---|---|
 | `interval_seconds` | 1 | Time between checks |
-| `exposed_threshold` | 0.40 | How sure the detector must be about explicit nudity |
+| `exposed_threshold` | 0.40 | How sure the detector must be that a part is explicit nudity |
+| `exposed_strong_at` | 0.65 | An explicit part this strong flags at once; below it, a part flags when a second part shows in the same check or it is still there `exposed_frames_needed` checks in a row |
+| `exposed_frames_needed` | 2 | Checks in a row before a middling explicit part counts (1 at curfew) |
+| `part_bars` | none | A bar for one part in place of its kind's threshold, e.g. `{"BUTTOCKS_EXPOSED": 0.5}` |
 | `revealing_threshold` | 0.55 | The same for revealing images |
-| `revealing_frames_needed` | 2 | Checks in a row before a revealing image counts |
+| `revealing_frames_needed` | 2 | Checks in a row before a revealing image counts, unless two different revealing parts show at once |
 | `cover_seconds` | 3 | How long the cover stays up if you don't press a button |
 | `close_tab` | true | Close the tab (or hide the app) after covering |
 | `close_revealing_at` | 0.65 | Explicit nudity always closes; a revealing image only covers unless it scores this much |

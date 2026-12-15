@@ -5,8 +5,26 @@ import Testing
 @Suite struct JudgeTests {
     var j = Judge(Settings())
 
-    @Test mutating func exposedBlocksOnOneFrame() {
-        #expect(j.judge([Hit("FEMALE_BREAST_EXPOSED", 0.5)])?.0 == .exposed)
+    @Test mutating func strongExposedBlocksOnOneFrame() {
+        #expect(j.judge([Hit("FEMALE_BREAST_EXPOSED", 0.7)])?.0 == .exposed)
+    }
+
+    @Test mutating func middlingExposedNeedsASecondLookOrPart() {
+        let m = [Hit("FEMALE_BREAST_EXPOSED", 0.5)]
+        #expect(j.judge(m) == nil)
+        #expect(j.judge(m)?.0 == .exposed)
+        #expect(j.judge(m + [Hit("BUTTOCKS_EXPOSED", 0.5)])?.0 == .exposed)
+    }
+
+    @Test mutating func braAndBellyFlagTogether() {
+        #expect(j.judge([Hit("FEMALE_BREAST_COVERED", 0.6), Hit("BELLY_EXPOSED", 0.6)])?.0 == .revealing)
+    }
+
+    @Test func partBarsReadFromJSON() throws {
+        let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"part_bars": {"BUTTOCKS_EXPOSED": 0.6}}"#.utf8))
+        var j = Judge(s)
+        _ = j.judge([Hit("BUTTOCKS_EXPOSED", 0.55)])
+        #expect(j.judge([Hit("BUTTOCKS_EXPOSED", 0.55)]) == nil)
     }
 
     @Test mutating func belowThresholdPasses() {

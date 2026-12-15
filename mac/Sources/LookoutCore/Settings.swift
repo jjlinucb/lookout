@@ -5,12 +5,23 @@ import Foundation
 public struct Settings: Codable, Equatable {
     /// Seconds between looks. Kept light: about 2% of one core.
     public var intervalSeconds = 1.0
-    /// Explicit nudity: one frame is enough.
+    /// Explicit nudity. A part counts at `exposedThreshold` (or its own bar in
+    /// `partBars`), and flags when it is strong, paired with a second part in
+    /// the same look, or still there `exposedFramesNeeded` looks in a row.
+    /// One misread frame of a jersey or a hand passes; a picture held on
+    /// screen does not.
     public var exposedClasses = ["FEMALE_BREAST_EXPOSED", "FEMALE_GENITALIA_EXPOSED",
                                  "MALE_GENITALIA_EXPOSED", "BUTTOCKS_EXPOSED", "ANUS_EXPOSED"]
     public var exposedThreshold: Float = 0.40
+    /// An explicit part this strong flags on its own, at once.
+    public var exposedStrongAt: Float = 0.65
+    public var exposedFramesNeeded = 2
+    /// A bar for one part, in place of its kind's threshold:
+    /// {"BUTTOCKS_EXPOSED": 0.5, "FEMALE_BREAST_COVERED": 0.6}.
+    public var partBars: [String: Float] = [:]
     /// Revealing: lingerie, swimsuits, suggestive poses. Needs several frames
-    /// in a row so a single misread doesn't close a tab.
+    /// in a row so a single misread doesn't close a tab, unless two different
+    /// revealing parts show in the same look (a bra and a bare belly).
     public var revealingClasses = ["FEMALE_BREAST_COVERED", "FEMALE_GENITALIA_COVERED",
                                    "BUTTOCKS_COVERED", "ANUS_COVERED", "BELLY_EXPOSED"]
     public var revealingThreshold: Float = 0.55
@@ -46,7 +57,8 @@ public struct Settings: Codable, Equatable {
              revealingThreshold = "revealing_threshold", revealingFramesNeeded = "revealing_frames_needed",
              coverSeconds = "cover_seconds", closeTab = "close_tab", pauseMinutes = "pause_minutes",
              skipApps = "skip_apps", skipPages = "skip_pages", redirectPages = "redirect_pages",
-             closeRevealingAt = "close_revealing_at", curfew, nightRevealingFrames = "night_revealing_frames"
+             closeRevealingAt = "close_revealing_at", curfew, nightRevealingFrames = "night_revealing_frames",
+             exposedStrongAt = "exposed_strong_at", exposedFramesNeeded = "exposed_frames_needed", partBars = "part_bars"
     }
 
     /// Any key left out of the file keeps its default.
@@ -68,6 +80,9 @@ public struct Settings: Codable, Equatable {
         closeRevealingAt = try c.decodeIfPresent(Float.self, forKey: .closeRevealingAt) ?? d.closeRevealingAt
         curfew = try c.decodeIfPresent(Curfew.self, forKey: .curfew) ?? d.curfew
         nightRevealingFrames = try c.decodeIfPresent(Int.self, forKey: .nightRevealingFrames) ?? d.nightRevealingFrames
+        exposedStrongAt = try c.decodeIfPresent(Float.self, forKey: .exposedStrongAt) ?? d.exposedStrongAt
+        exposedFramesNeeded = try c.decodeIfPresent(Int.self, forKey: .exposedFramesNeeded) ?? d.exposedFramesNeeded
+        partBars = try c.decodeIfPresent([String: Float].self, forKey: .partBars) ?? d.partBars
     }
 
     /// Defaults, overridden by `file` when it exists. A broken file is

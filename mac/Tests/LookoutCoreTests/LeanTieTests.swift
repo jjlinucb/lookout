@@ -31,7 +31,7 @@ import Testing
     func date(_ seconds: String) -> Date { Date(timeIntervalSince1970: Double(Int(seconds)!)) }
 
     @Test func vectorsArePresent() {
-        for kind in ["night", "state", "redirect", "guard", "close"] {
+        for kind in ["night", "state", "redirect", "guard", "close", "judge"] {
             #expect(lines.filter { $0.first == kind }.count > 100, "no \(kind) vectors; run ./check.sh")
         }
     }
@@ -89,6 +89,28 @@ import Testing
             let hits = f[4] == "-" ? [] : f[4].split(separator: ",").map { Hit("x", Float(Int($0)!) / 1000) }
             let got = shouldClose(Verdict(rawValue: f[3])!, hits, settings: s)
             #expect(String(got) == f[5], "\(f)")
+        }
+    }
+
+    @Test func hitRuleMatchesTheModel() {
+        let names = ["FEMALE_BREAST_EXPOSED", "BUTTOCKS_EXPOSED", "MALE_GENITALIA_EXPOSED",
+                     "FEMALE_BREAST_COVERED", "BELLY_EXPOSED"]
+        let k = { (n: Int) in Float(n) / 1000 }
+        var s = Settings()
+        s.exposedClasses = Array(names[0...2]); s.revealingClasses = Array(names[3...4])
+        s.exposedThreshold = k(450); s.revealingThreshold = k(550); s.exposedStrongAt = k(650)
+        s.partBars = [names[1]: k(500)]
+        for f in lines where f.first == "judge" {
+            s.exposedFramesNeeded = Int(f[1])!; s.revealingFramesNeeded = Int(f[2])!
+            var j = Judge(s)
+            let got = f[3].split(separator: ",").map { frame -> String in
+                let hits = frame == "-" ? [] : frame.split(separator: "+").map { h -> Hit in
+                    let ps = h.split(separator: ":")
+                    return Hit(names[Int(ps[0])!], k(Int(ps[1])!))
+                }
+                switch j.judge(hits)?.0 { case .exposed: return "E"; case .revealing: return "R"; case nil: return "." }
+            }.joined()
+            #expect(got == f[4], "\(f)")
         }
     }
 }

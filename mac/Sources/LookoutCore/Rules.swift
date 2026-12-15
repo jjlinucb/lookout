@@ -22,30 +22,47 @@ public struct Hit: Equatable {
 
 public enum Verdict: String { case exposed, revealing }
 
-/// Decides whether this look's hits count. Exposed counts at once; revealing
-/// counts only after `revealingFramesNeeded` looks in a row.
+/// Decides whether this look's hits count. A part counts at its bar
+/// (`partBars`, else its kind's threshold). Explicit flags when a part is
+/// strong, when a second part (explicit or revealing) shows in the same look,
+/// or after `exposedFramesNeeded` looks in a row. Revealing flags when two
+/// different revealing parts show, or after `revealingFramesNeeded` looks in
+/// a row. At night both count on fewer looks.
 public struct Judge {
     public var settings: Settings
+    public private(set) var exposedStreak = 0
     public private(set) var revealingStreak = 0
 
     public init(_ settings: Settings) { self.settings = settings }
 
-    public mutating func reset() { revealingStreak = 0 }
+    public mutating func reset() { (exposedStreak, revealingStreak) = (0, 0) }
+
+    func counts(_ h: Hit, _ classes: [String], _ threshold: Float) -> Bool {
+        classes.contains(h.label) && h.score >= (settings.partBars[h.label] ?? threshold)
+    }
 
     public mutating func judge(_ hits: [Hit], night: Bool = false) -> (Verdict, [Hit])? {
-        let exposed = hits.filter { settings.exposedClasses.contains($0.label) && $0.score >= settings.exposedThreshold }
+        let exposed = hits.filter { counts($0, settings.exposedClasses, settings.exposedThreshold) }
+        let revealing = hits.filter { counts($0, settings.revealingClasses, settings.revealingThreshold) }
         if !exposed.isEmpty {
             revealingStreak = 0
-            return (.exposed, exposed)
+            exposedStreak += 1
+            let strong = exposed.contains { $0.score >= settings.exposedStrongAt }
+            let paired = Set((exposed + revealing).map(\.label)).count >= 2
+            let needed = night ? 1 : settings.exposedFramesNeeded
+            guard strong || paired || exposedStreak >= needed else { return nil }
+            exposedStreak = 0
+            return (.exposed, exposed + revealing)
         }
-        let revealing = hits.filter { settings.revealingClasses.contains($0.label) && $0.score >= settings.revealingThreshold }
+        exposedStreak = 0
         guard !revealing.isEmpty else {
             revealingStreak = 0
             return nil
         }
         revealingStreak += 1
+        let paired = Set(revealing.map(\.label)).count >= 2
         let needed = night ? settings.nightRevealingFrames : settings.revealingFramesNeeded
-        guard revealingStreak >= needed else { return nil }
+        guard paired || revealingStreak >= needed else { return nil }
         revealingStreak = 0
         return (.revealing, revealing)
     }

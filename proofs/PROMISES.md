@@ -32,12 +32,21 @@ turns red if they ever differ.
    a revealing image closes it only when some part scored at or above your
    setting (0.65); below that it is only covered.
 
+7. **A flag has a reason, and nothing explicit outlasts the streak.** An
+   explicit flag always has one of three reasons: a part at or above the
+   strong bar (0.65), a second part in the same look, or the part still there
+   after enough looks in a row (2). So a lone, middling, one-look misread (a
+   jersey in a game) never flags. A strong part always flags at once, and an
+   explicit part that stays on screen flags within that many looks, however
+   it scores. Two different revealing parts in one look (a bra and a bare
+   belly) flag at once.
+
 ## Checking the checks
 
 `python3 -I tools/replant.py` plants one real past bug (the start-equals-end
-curfew, fixed in fc26ea1) and four would-be bugs, one per promise, in a
-throwaway worktree, and expects `./check.sh` to go red on each. All five were
-caught on 2026-11-15 (about 1.5 minutes). Run it after changing a proof or a
+curfew, fixed in fc26ea1) and six would-be bugs, in a
+throwaway worktree, and expects `./check.sh` to go red on each. All five then were
+caught on 2026-11-15 (about 1.5 minutes); the two for promise 7 were added 2026-12-15. Run it after changing a proof or a
 tie-in test. When a bug's code has moved on it reports STALE: delete that
 entry rather than repairing it.
 
