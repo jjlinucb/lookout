@@ -161,7 +161,7 @@ enum Brand {
     }
 
     /// The app icon: the emblem on a glossy sand plate.
-    static func appIcon(size: Int = 1024) -> CGImage? {
+    static func appIcon(size: Int = 1024, letterGradient: Int = 1) -> CGImage? {
         guard let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -202,12 +202,24 @@ enum Brand {
         c.saveGState()
         c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 7 * s, color: NSColor(white: 0, alpha: 0.34).cgColor)
         c.beginTransparencyLayer(auxiliaryInfo: nil)
-        for (x, tint) in [(CGFloat(0), UInt32(0xf5bd98)), (CGFloat(512), 0xb5dcf5)] {
+        // letterGradient (default 1, John 2026-12-16): 0 solid tint; 1 light-to-deep the same way as the half
+        // behind it; -1 the reverse way.
+        let box = letters.boundingBox
+        for (x, tint, light, deep, lightAtTop) in [(CGFloat(0), UInt32(0xf5bd98), UInt32(0xfbdcc6), UInt32(0xe8905a), true),
+                                                   (CGFloat(512), 0xb5dcf5, 0xdcf0fb, 0x6fb6e2, false)] {
             c.saveGState()
             c.clip(to: CGRect(x: x, y: 0, width: 512, height: 1024))
+            c.beginTransparencyLayer(auxiliaryInfo: nil)
             c.setFillColor(rgb(tint).cgColor); c.setStrokeColor(rgb(tint).cgColor)
             c.setLineWidth(9); c.setLineJoin(.round)
             c.addPath(letters); c.drawPath(using: .eoFillStroke)
+            if letterGradient != 0 {
+                let top = (letterGradient > 0) == lightAtTop
+                c.setBlendMode(.sourceIn)
+                c.drawLinearGradient(gradient(top ? [light, deep] : [deep, light], [0, 1]),
+                                     start: CGPoint(x: 0, y: box.minY), end: CGPoint(x: 0, y: box.maxY), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            c.endTransparencyLayer()
             c.restoreGState()
         }
         c.endTransparencyLayer()

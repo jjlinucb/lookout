@@ -26,9 +26,11 @@ func writePNG(_ image: CGImage, _ path: String) {
     let rep = NSBitmapImageRep(cgImage: image)
     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
 }
-if args.count == 3, args[1] == "--make-icon" {
+// An optional third word tries another letter fill: `solid` or `reverse`.
+if (args.count == 3 || args.count == 4), args[1] == "--make-icon" {
+    let g = args.count == 4 ? (args[3] == "solid" ? 0 : args[3] == "reverse" ? -1 : 1) : 1
     MainActor.assumeIsolated {
-        Brand.appIcon().map { writePNG($0, args[2]) }
+        Brand.appIcon(letterGradient: g).map { writePNG($0, args[2]) }
     }
     exit(0)
 }
