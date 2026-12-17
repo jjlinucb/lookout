@@ -198,7 +198,7 @@ enum Brand {
         // Yin and yang: the monogram is rust where it lies on the blue half and
         // blue where it lies on the rust half, so a stroke changes colour as it
         // crosses the centre line.
-        let letters = monogram(centerY: 508, height: 384, overlap: 17)
+        let letters = monogram(centerY: 512, height: 420, overlap: -14)
         c.saveGState()
         c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 7 * s, color: NSColor(white: 0, alpha: 0.34).cgColor)
         c.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -238,7 +238,7 @@ enum Brand {
                 c.setBlendMode(.clear)
                 // Thickened a little: the kit's strokes are finer than a menu bar pixel.
                 c.setLineWidth(14)
-                c.addPath(monogram(centerY: 512, height: 420)); c.drawPath(using: .eoFillStroke)
+                c.addPath(monogram(centerY: 512, height: 420, overlap: -14)); c.drawPath(using: .eoFillStroke)
                 c.setBlendMode(.normal)
             } else {
                 c.setLineWidth(56)
