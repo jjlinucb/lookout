@@ -100,7 +100,7 @@ enum Brand {
     // MARK: The emblem
 
     /// Lookout's mark on a 1024 grid, y down: a shield, its left half dusk
-    /// blue and its right half rust, with the JL monogram in white.
+    /// blue and its right half rust, with the JL monogram counterchanged on it.
     static func shield() -> CGPath {
         let p = CGMutablePath()
         p.move(to: CGPoint(x: 512, y: 206))
@@ -140,36 +140,20 @@ enum Brand {
         return j
     }
 
-    enum Letters { case script, straight }
-
-    /// The L for the right half of the shield, as a filled outline. The J on
-    /// the left half is its mirror image across the shield's centre line.
-    /// `script` is the brand kit's handwritten L set upright; `straight` is a
-    /// plain stem with a rounded foot.
-    static func letterL(_ style: Letters) -> CGPath {
-        switch style {
-        case .straight:
-            let p = CGMutablePath()
-            p.move(to: CGPoint(x: 598, y: 346))
-            p.addLine(to: CGPoint(x: 598, y: 584))
-            p.addQuadCurve(to: CGPoint(x: 650, y: 636), control: CGPoint(x: 598, y: 636))
-            p.addLine(to: CGPoint(x: 704, y: 636))
-            return p.copy(strokingWithWidth: 60, lineCap: .round, lineJoin: .round, miterLimit: 10)
-        case .script:
-            // The kit's L is its J turned half a turn about (270, 300); it leans, so
-            // shear it upright, then fit it into the right half of the shield.
-            var turn = CGAffineTransform(translationX: 270, y: 300).rotated(by: .pi).translatedBy(x: -270, y: -300)
-            var shear = CGAffineTransform(a: 1, b: 0, c: 0.216, d: 1, tx: 0, ty: 0)
-            let upright = kitJ().copy(using: &turn)!.copy(using: &shear)!
-            let box = upright.boundingBoxOfPath, k = 300 / box.height
-            var fit = CGAffineTransform(translationX: 640, y: 492).scaledBy(x: k, y: k).translatedBy(x: -box.midX, y: -box.midY)
-            return upright.copy(using: &fit)!
-        }
-    }
-
-    static func letterJ(_ style: Letters) -> CGPath {
-        var mirror = CGAffineTransform(translationX: 1024, y: 0).scaledBy(x: -1, y: 1)
-        return letterL(style).copy(using: &mirror)!
+    /// The JL monogram as in the brand kit: the J, and the same shape turned
+    /// half a turn for the L, centred on (512, cy) and `height` tall.
+    static func monogram(centerY cy: CGFloat, height: CGFloat, overlap: CGFloat = 0) -> CGPath {
+        // The pair spans 80...460 by 72...528 around (270, 300) on the kit's grid.
+        let k = height / 456, j = kitJ()
+        // `overlap` slides the two letters toward each other (still a half-turn
+        // pair about the centre), so each stem crosses the centre line.
+        var place = CGAffineTransform(translationX: 512 + overlap, y: cy).scaledBy(x: k, y: k).translatedBy(x: -270, y: -300)
+        var turned = CGAffineTransform(translationX: 512 - overlap, y: cy).scaledBy(x: k, y: k).translatedBy(x: -270, y: -300)
+            .translatedBy(x: 270, y: 300).rotated(by: .pi).translatedBy(x: -270, y: -300)
+        let both = CGMutablePath()
+        both.addPath(j.copy(using: &place)!)
+        both.addPath(j.copy(using: &turned)!)
+        return both
     }
 
     private static func gradient(_ stops: [UInt32], _ at: [CGFloat]) -> CGGradient {
@@ -177,7 +161,7 @@ enum Brand {
     }
 
     /// The app icon: the emblem on a glossy sand plate.
-    static func appIcon(size: Int = 1024, letters style: Letters = .straight) -> CGImage? {
+    static func appIcon(size: Int = 1024) -> CGImage? {
         guard let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -211,23 +195,23 @@ enum Brand {
         c.addEllipse(in: CGRect(x: 100, y: -60, width: 824, height: 520)); c.clip()
         c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.26, 0), start: CGPoint(x: 0, y: 206), end: CGPoint(x: 0, y: 460), options: [])
         c.restoreGState()
-        // Yin and yang: a rust J on the blue half, a blue L on the rust half.
-        for (path, stops) in [(letterJ(style), [0xf7c9a8, 0xee9a66] as [UInt32]), (letterL(style), [0xc4e4f7, 0x86c6ea])] {
+        // Yin and yang: the monogram is rust where it lies on the blue half and
+        // blue where it lies on the rust half, so a stroke changes colour as it
+        // crosses the centre line.
+        let letters = monogram(centerY: 508, height: 384, overlap: 17)
+        c.saveGState()
+        c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 7 * s, color: NSColor(white: 0, alpha: 0.34).cgColor)
+        c.beginTransparencyLayer(auxiliaryInfo: nil)
+        for (x, tint) in [(CGFloat(0), UInt32(0xf5bd98)), (CGFloat(512), 0xb5dcf5)] {
             c.saveGState()
-            c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 7 * s, color: NSColor(white: 0, alpha: 0.32).cgColor)
-            c.beginTransparencyLayer(auxiliaryInfo: nil)
-            if style == .script {      // the handwritten outline is fine, so thicken it with a stroke
-                c.setFillColor(rgb(stops[0]).cgColor); c.setStrokeColor(rgb(stops[0]).cgColor)
-                c.setLineWidth(16); c.setLineJoin(.round)
-                c.addPath(path); c.drawPath(using: .eoFillStroke)
-            } else {
-                c.addPath(path); c.clip(using: .evenOdd)
-                c.drawLinearGradient(gradient(stops, [0, 1]), start: CGPoint(x: 0, y: 330), end: CGPoint(x: 0, y: 680),
-                                     options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            }
-            c.endTransparencyLayer()
+            c.clip(to: CGRect(x: x, y: 0, width: 512, height: 1024))
+            c.setFillColor(rgb(tint).cgColor); c.setStrokeColor(rgb(tint).cgColor)
+            c.setLineWidth(9); c.setLineJoin(.round)
+            c.addPath(letters); c.drawPath(using: .eoFillStroke)
             c.restoreGState()
         }
+        c.endTransparencyLayer()
+        c.restoreGState()
         // Gloss on the plate: a sheen fading out by the middle, and a hairline of light on the edge.
         c.saveGState()
         c.addEllipse(in: CGRect(x: -100, y: -330, width: 1224, height: 760)); c.clip()
@@ -252,7 +236,9 @@ enum Brand {
                 // Solid shield with the JL cut out, so the menu bar shows through the letters.
                 c.addPath(shield()); c.fillPath()
                 c.setBlendMode(.clear)
-                c.addPath(letterJ(.straight)); c.addPath(letterL(.straight)); c.fillPath()
+                // Thickened a little: the kit's strokes are finer than a menu bar pixel.
+                c.setLineWidth(14)
+                c.addPath(monogram(centerY: 512, height: 420)); c.drawPath(using: .eoFillStroke)
                 c.setBlendMode(.normal)
             } else {
                 c.setLineWidth(56)
