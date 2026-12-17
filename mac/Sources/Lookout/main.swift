@@ -34,8 +34,8 @@ if args.count == 3, args[1] == "--make-menu-icon" {
     MainActor.assumeIsolated {
         let out = NSImage(size: NSSize(width: 440, height: 160), flipped: false) { _ in
             NSColor.white.setFill(); NSRect(x: 0, y: 0, width: 440, height: 160).fill()
-            Brand.menuBarIcon(on: true).draw(in: NSRect(x: 0, y: 0, width: 220, height: 160))
-            Brand.menuBarIcon(on: false).draw(in: NSRect(x: 220, y: 0, width: 220, height: 160))
+            Brand.menuBarIcon(on: true).draw(in: NSRect(x: 30, y: 0, width: 160, height: 160))
+            Brand.menuBarIcon(on: false).draw(in: NSRect(x: 250, y: 0, width: 160, height: 160))
             return true
         }
         out.cgImage(forProposedRect: nil, context: nil, hints: nil).map { writePNG($0, args[2]) }

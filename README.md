@@ -235,7 +235,7 @@ The pieces:
 |---|---|
 | `mac/Sources/LookoutCore/` | The rules: what counts, what changed, the log. No UI, fully tested. |
 | `mac/Sources/Lookout/` | The app: screen capture (ScreenCaptureKit), the Core ML detector, the cover and the menu. |
-| `mac/Sources/Lookout/Brand.swift` | The look: colours, fonts, glossy buttons, and the eye drawn for the app and menu bar icons. `Lookout --make-icon` redraws `mac/assets/icon-1024.png`; `Lookout --demo cover` shows a screen for four seconds. |
+| `mac/Sources/Lookout/Brand.swift` | The look: colours, fonts, glossy buttons, and the shield emblem drawn for the app and menu bar icons. `Lookout --make-icon` redraws `mac/assets/icon-1024.png`; `Lookout --demo cover` shows a screen for four seconds. |
 | `mac/assets/NudeNet320n.mlpackage` | NudeNet's 320n detector converted to Core ML by `tools/convert_model.py`. |
 | `mac/assets/local/` | Not in git: the optional stronger models (see below). |
 | `mac/assets/scene-words-src.json` | The phrases the scene model compares a picture to. |

@@ -97,29 +97,62 @@ enum Brand {
         return box
     }
 
-    // MARK: The eye
+    // MARK: The emblem
 
-    /// Lookout's mark on a 1024 grid, y down: an upper lid, a lower lid and
-    /// an iris ring. The lids are the two halves of the brand's pair.
-    static func lid(upper: Bool) -> CGPath {
-        let p = CGMutablePath(), dy: CGFloat = upper ? -232 : 232
-        p.move(to: CGPoint(x: 236, y: 512))
-        p.addCurve(to: CGPoint(x: 788, y: 512), control1: CGPoint(x: 370, y: 512 + dy), control2: CGPoint(x: 654, y: 512 + dy))
+    /// Lookout's mark on a 1024 grid, y down: a shield, its left half dusk
+    /// blue and its right half rust, with the JL monogram in white.
+    static func shield() -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: 512, y: 206))
+        p.addLine(to: CGPoint(x: 780, y: 300))
+        p.addLine(to: CGPoint(x: 780, y: 512))
+        p.addCurve(to: CGPoint(x: 512, y: 846), control1: CGPoint(x: 780, y: 682), control2: CGPoint(x: 664, y: 790))
+        p.addCurve(to: CGPoint(x: 244, y: 512), control1: CGPoint(x: 360, y: 790), control2: CGPoint(x: 244, y: 682))
+        p.addLine(to: CGPoint(x: 244, y: 300))
+        p.closeSubpath()
         return p
     }
 
-    static func iris() -> CGPath {
-        let p = CGMutablePath()
-        p.addEllipse(in: CGRect(x: 512 - 106, y: 512 - 106, width: 212, height: 212))
-        p.addEllipse(in: CGRect(x: 512 - 38, y: 512 - 38, width: 76, height: 76))
-        return p
+    /// The J of the JL monogram, as drawn in the brand kit (its own grid).
+    private static let jPath = "M90 203 C81 196 80 185 89 173 C119 139 169 119 211 120 C248 121 267 135 269 160 C271 183 263 217 257 244 L212 452 C202 499 178 527 149 528 C120 529 99 512 99 487 C99 454 145 408 205 358 L230 242 C240 194 244 168 237 161 C224 150 195 155 170 163 C144 172 124 186 108 204 C103 210 95 210 90 203 Z M140 491 C126 488 134 468 146 454 L190 410 L180 454 C171 480 152 496 140 491 Z"
+
+    /// The monogram: the J, and the same shape turned half a turn for the L,
+    /// centred on (512, cy) and `height` tall.
+    static func monogram(centerY cy: CGFloat, height: CGFloat) -> CGPath {
+        let j = CGMutablePath()
+        var nums: [CGFloat] = [], cmd: Character = "M"
+        func flush() {
+            let pts = stride(from: 0, to: nums.count - 1, by: 2).map { CGPoint(x: nums[$0], y: nums[$0 + 1]) }
+            switch cmd {
+            case "M": if let p = pts.first { j.move(to: p) }
+            case "L": pts.forEach { j.addLine(to: $0) }
+            case "C": stride(from: 0, to: pts.count - 2, by: 3).forEach { j.addCurve(to: pts[$0 + 2], control1: pts[$0], control2: pts[$0 + 1]) }
+            default: j.closeSubpath()
+            }
+            nums = []
+        }
+        for token in jPath.split(separator: " ") {
+            if let n = Double(token) { nums.append(CGFloat(n)); continue }
+            flush()                       // a letter starts the next command: "M90", "C81", "Z"
+            cmd = token.first!
+            if let n = Double(token.dropFirst()) { nums.append(CGFloat(n)) }
+        }
+        flush()
+        // The pair spans 80...460 by 72...528 around (270, 300) on the kit's grid.
+        let k = height / 456
+        var place = CGAffineTransform(translationX: 512, y: cy).scaledBy(x: k, y: k).translatedBy(x: -270, y: -300)
+        var turned = place.translatedBy(x: 270, y: 300).rotated(by: .pi).translatedBy(x: -270, y: -300)
+        let both = CGMutablePath()
+        both.addPath(j.copy(using: &place)!)
+        both.addPath(j.copy(using: &turned)!)
+        return both
     }
 
     private static func gradient(_ stops: [UInt32], _ at: [CGFloat]) -> CGGradient {
         CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map { rgb($0).cgColor } as CFArray, locations: at)!
     }
 
-    /// The app and Dock icon: the eye on a glossy sand plate.
+    /// The app icon: the emblem on a glossy sand plate.
     static func appIcon(size: Int = 1024) -> CGImage? {
         guard let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -134,18 +167,39 @@ enum Brand {
         c.saveGState()
         c.addPath(plate); c.clip()
         c.drawLinearGradient(gradient([0xfdfdfc, 0xe7e2dc], [0, 1]), start: CGPoint(x: 0, y: 100), end: CGPoint(x: 0, y: 924), options: [])
-        for (upper, stops, from, to) in [(true, sky, CGFloat(322), CGFloat(520)), (false, earth, CGFloat(702), CGFloat(504))] {
+        // The shield, with a soft contact shadow so it sits on the plate.
+        c.saveGState()
+        c.setShadow(offset: CGSize(width: 0, height: -8 * s), blur: 18 * s, color: rgb(0x3c2814, 0.30).cgColor)
+        c.addPath(shield()); c.setFillColor(rgb(0x255983).cgColor); c.fillPath()
+        c.restoreGState()
+        // White letters sit on the darker run of each half, so the light end is kept short.
+        for (x, stops, from, to) in [(CGFloat(0), [0x5aaee0, 0x328fd3, 0x183c5d] as [UInt32], CGFloat(206), CGFloat(846)),
+                                     (CGFloat(512), [0xdb7741, 0xc1582f, 0x7a3521], CGFloat(846), CGFloat(206))] {
             c.saveGState()
-            c.addPath(lid(upper: upper).copy(strokingWithWidth: 46, lineCap: .round, lineJoin: .round, miterLimit: 10)); c.clip()
-            c.drawLinearGradient(gradient(stops, [0, 0.43, 1]), start: CGPoint(x: 0, y: from), end: CGPoint(x: 0, y: to),
-                                 options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            c.addPath(shield()); c.clip()
+            c.clip(to: CGRect(x: x, y: 0, width: 512, height: 1024))
+            c.drawLinearGradient(gradient(stops, [0, 0.3, 1]), start: CGPoint(x: 0, y: from), end: CGPoint(x: 0, y: to), options: [])
             c.restoreGState()
         }
-        c.addPath(iris()); c.setFillColor(ink.cgColor); c.fillPath(using: .evenOdd)
-        // Gloss: a sheen fading out by the middle, and a hairline of light on the edge.
+        // A sheen over the top of the shield, then the monogram in paper white.
+        c.saveGState()
+        c.addPath(shield()); c.clip()
+        c.addEllipse(in: CGRect(x: 100, y: -60, width: 824, height: 520)); c.clip()
+        c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.32, 0), start: CGPoint(x: 0, y: 206), end: CGPoint(x: 0, y: 460), options: [])
+        c.restoreGState()
+        let letters = monogram(centerY: 508, height: 372)
+        c.saveGState()
+        c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 6 * s, color: NSColor(white: 0, alpha: 0.28).cgColor)
+        c.setFillColor(rgb(0xfdfdfc).cgColor); c.setStrokeColor(rgb(0xfdfdfc).cgColor)
+        c.setLineWidth(7); c.setLineJoin(.round)
+        c.beginTransparencyLayer(auxiliaryInfo: nil)     // one shadow for fill and stroke together
+        c.addPath(letters); c.drawPath(using: .eoFillStroke)
+        c.endTransparencyLayer()
+        c.restoreGState()
+        // Gloss on the plate: a sheen fading out by the middle, and a hairline of light on the edge.
         c.saveGState()
         c.addEllipse(in: CGRect(x: -100, y: -330, width: 1224, height: 760)); c.clip()
-        c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.7, 0), start: CGPoint(x: 0, y: 100), end: CGPoint(x: 0, y: 430), options: [])
+        c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.45, 0), start: CGPoint(x: 0, y: 100), end: CGPoint(x: 0, y: 430), options: [])
         c.restoreGState()
         c.restoreGState()
         c.addPath(CGPath(roundedRect: CGRect(x: 103, y: 103, width: 818, height: 818), cornerWidth: 183, cornerHeight: 183, transform: nil))
@@ -153,21 +207,25 @@ enum Brand {
         return c.makeImage()
     }
 
-    /// The menu bar icon: the same eye, one colour so macOS can tint it for
-    /// light and dark menu bars. A slash through it when the guard is off.
+    /// The menu bar icon: the shield in one colour, so macOS can tint it for
+    /// light and dark menu bars. Solid when the guard is on; an outline with
+    /// a slash when it is off. The monogram is too fine to draw this small.
     static func menuBarIcon(on: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 22, height: 16), flipped: true) { _ in
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
-            c.translateBy(x: 11, y: 8); c.scaleBy(x: 0.034, y: 0.034); c.translateBy(x: -512, y: -512)
+            c.translateBy(x: 9, y: 9); c.scaleBy(x: 0.0262, y: 0.0262); c.translateBy(x: -512, y: -526)
             c.setStrokeColor(NSColor.black.cgColor); c.setFillColor(NSColor.black.cgColor)
-            c.setLineWidth(46); c.setLineCap(.round)
-            c.addPath(lid(upper: true)); c.addPath(lid(upper: false)); c.strokePath()
-            c.addPath(iris()); c.fillPath(using: .evenOdd)
-            if !on {
-                c.setBlendMode(.clear); c.setLineWidth(110)
-                c.move(to: CGPoint(x: 300, y: 300)); c.addLine(to: CGPoint(x: 724, y: 724)); c.strokePath()
-                c.setBlendMode(.normal); c.setLineWidth(46)
-                c.move(to: CGPoint(x: 300, y: 300)); c.addLine(to: CGPoint(x: 724, y: 724)); c.strokePath()
+            c.setLineJoin(.round); c.setLineCap(.round)
+            if on {
+                c.addPath(shield()); c.fillPath()
+            } else {
+                c.setLineWidth(56)
+                c.addPath(shield().copy(using: [CGAffineTransform(translationX: 512, y: 526).scaledBy(x: 0.9, y: 0.9).translatedBy(x: -512, y: -526)])!)
+                c.strokePath()
+                c.setBlendMode(.clear); c.setLineWidth(150)
+                c.move(to: CGPoint(x: 250, y: 264)); c.addLine(to: CGPoint(x: 774, y: 788)); c.strokePath()
+                c.setBlendMode(.normal); c.setLineWidth(56)
+                c.move(to: CGPoint(x: 250, y: 264)); c.addLine(to: CGPoint(x: 774, y: 788)); c.strokePath()
             }
             return true
         }
