@@ -26,8 +26,10 @@ func writePNG(_ image: CGImage, _ path: String) {
     let rep = NSBitmapImageRep(cgImage: image)
     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
 }
-if args.count == 3, args[1] == "--make-icon" {
-    MainActor.assumeIsolated { Brand.appIcon().map { writePNG($0, args[2]) } }
+if args.count >= 3, args[1] == "--make-icon" {
+    MainActor.assumeIsolated {
+        Brand.appIcon(letters: args.last == "script" ? .script : .straight).map { writePNG($0, args[2]) }
+    }
     exit(0)
 }
 if args.count == 3, args[1] == "--make-menu-icon" {

@@ -116,9 +116,8 @@ enum Brand {
     /// The J of the JL monogram, as drawn in the brand kit (its own grid).
     private static let jPath = "M90 203 C81 196 80 185 89 173 C119 139 169 119 211 120 C248 121 267 135 269 160 C271 183 263 217 257 244 L212 452 C202 499 178 527 149 528 C120 529 99 512 99 487 C99 454 145 408 205 358 L230 242 C240 194 244 168 237 161 C224 150 195 155 170 163 C144 172 124 186 108 204 C103 210 95 210 90 203 Z M140 491 C126 488 134 468 146 454 L190 410 L180 454 C171 480 152 496 140 491 Z"
 
-    /// The monogram: the J, and the same shape turned half a turn for the L,
-    /// centred on (512, cy) and `height` tall.
-    static func monogram(centerY cy: CGFloat, height: CGFloat) -> CGPath {
+    /// The kit's J outline on its own grid, read from `jPath`.
+    private static func kitJ() -> CGPath {
         let j = CGMutablePath()
         var nums: [CGFloat] = [], cmd: Character = "M"
         func flush() {
@@ -138,14 +137,39 @@ enum Brand {
             if let n = Double(token.dropFirst()) { nums.append(CGFloat(n)) }
         }
         flush()
-        // The pair spans 80...460 by 72...528 around (270, 300) on the kit's grid.
-        let k = height / 456
-        var place = CGAffineTransform(translationX: 512, y: cy).scaledBy(x: k, y: k).translatedBy(x: -270, y: -300)
-        var turned = place.translatedBy(x: 270, y: 300).rotated(by: .pi).translatedBy(x: -270, y: -300)
-        let both = CGMutablePath()
-        both.addPath(j.copy(using: &place)!)
-        both.addPath(j.copy(using: &turned)!)
-        return both
+        return j
+    }
+
+    enum Letters { case script, straight }
+
+    /// The L for the right half of the shield, as a filled outline. The J on
+    /// the left half is its mirror image across the shield's centre line.
+    /// `script` is the brand kit's handwritten L set upright; `straight` is a
+    /// plain stem with a rounded foot.
+    static func letterL(_ style: Letters) -> CGPath {
+        switch style {
+        case .straight:
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 598, y: 346))
+            p.addLine(to: CGPoint(x: 598, y: 584))
+            p.addQuadCurve(to: CGPoint(x: 650, y: 636), control: CGPoint(x: 598, y: 636))
+            p.addLine(to: CGPoint(x: 704, y: 636))
+            return p.copy(strokingWithWidth: 60, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        case .script:
+            // The kit's L is its J turned half a turn about (270, 300); it leans, so
+            // shear it upright, then fit it into the right half of the shield.
+            var turn = CGAffineTransform(translationX: 270, y: 300).rotated(by: .pi).translatedBy(x: -270, y: -300)
+            var shear = CGAffineTransform(a: 1, b: 0, c: 0.216, d: 1, tx: 0, ty: 0)
+            let upright = kitJ().copy(using: &turn)!.copy(using: &shear)!
+            let box = upright.boundingBoxOfPath, k = 300 / box.height
+            var fit = CGAffineTransform(translationX: 640, y: 492).scaledBy(x: k, y: k).translatedBy(x: -box.midX, y: -box.midY)
+            return upright.copy(using: &fit)!
+        }
+    }
+
+    static func letterJ(_ style: Letters) -> CGPath {
+        var mirror = CGAffineTransform(translationX: 1024, y: 0).scaledBy(x: -1, y: 1)
+        return letterL(style).copy(using: &mirror)!
     }
 
     private static func gradient(_ stops: [UInt32], _ at: [CGFloat]) -> CGGradient {
@@ -153,7 +177,7 @@ enum Brand {
     }
 
     /// The app icon: the emblem on a glossy sand plate.
-    static func appIcon(size: Int = 1024) -> CGImage? {
+    static func appIcon(size: Int = 1024, letters style: Letters = .straight) -> CGImage? {
         guard let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
@@ -172,30 +196,38 @@ enum Brand {
         c.setShadow(offset: CGSize(width: 0, height: -8 * s), blur: 18 * s, color: rgb(0x3c2814, 0.30).cgColor)
         c.addPath(shield()); c.setFillColor(rgb(0x255983).cgColor); c.fillPath()
         c.restoreGState()
-        // White letters sit on the darker run of each half, so the light end is kept short.
-        for (x, stops, from, to) in [(CGFloat(0), [0x5aaee0, 0x328fd3, 0x183c5d] as [UInt32], CGFloat(206), CGFloat(846)),
-                                     (CGFloat(512), [0xdb7741, 0xc1582f, 0x7a3521], CGFloat(846), CGFloat(206))] {
+        // Each half is kept dark so the other half's colour reads on it.
+        for (x, stops, from, to) in [(CGFloat(0), [0x3a86c4, 0x2c699b, 0x183c5d] as [UInt32], CGFloat(206), CGFloat(846)),
+                                     (CGFloat(512), [0xc1582f, 0xa5462c, 0x5e2c1c], CGFloat(846), CGFloat(206))] {
             c.saveGState()
             c.addPath(shield()); c.clip()
             c.clip(to: CGRect(x: x, y: 0, width: 512, height: 1024))
             c.drawLinearGradient(gradient(stops, [0, 0.3, 1]), start: CGPoint(x: 0, y: from), end: CGPoint(x: 0, y: to), options: [])
             c.restoreGState()
         }
-        // A sheen over the top of the shield, then the monogram in paper white.
+        // A sheen over the top of the shield.
         c.saveGState()
         c.addPath(shield()); c.clip()
         c.addEllipse(in: CGRect(x: 100, y: -60, width: 824, height: 520)); c.clip()
-        c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.32, 0), start: CGPoint(x: 0, y: 206), end: CGPoint(x: 0, y: 460), options: [])
+        c.drawLinearGradient(gradient([0xffffff, 0xffffff], [0, 1]).withAlpha(0.26, 0), start: CGPoint(x: 0, y: 206), end: CGPoint(x: 0, y: 460), options: [])
         c.restoreGState()
-        let letters = monogram(centerY: 508, height: 372)
-        c.saveGState()
-        c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 6 * s, color: NSColor(white: 0, alpha: 0.28).cgColor)
-        c.setFillColor(rgb(0xfdfdfc).cgColor); c.setStrokeColor(rgb(0xfdfdfc).cgColor)
-        c.setLineWidth(7); c.setLineJoin(.round)
-        c.beginTransparencyLayer(auxiliaryInfo: nil)     // one shadow for fill and stroke together
-        c.addPath(letters); c.drawPath(using: .eoFillStroke)
-        c.endTransparencyLayer()
-        c.restoreGState()
+        // Yin and yang: a rust J on the blue half, a blue L on the rust half.
+        for (path, stops) in [(letterJ(style), [0xf7c9a8, 0xee9a66] as [UInt32]), (letterL(style), [0xc4e4f7, 0x86c6ea])] {
+            c.saveGState()
+            c.setShadow(offset: CGSize(width: 0, height: -3 * s), blur: 7 * s, color: NSColor(white: 0, alpha: 0.32).cgColor)
+            c.beginTransparencyLayer(auxiliaryInfo: nil)
+            if style == .script {      // the handwritten outline is fine, so thicken it with a stroke
+                c.setFillColor(rgb(stops[0]).cgColor); c.setStrokeColor(rgb(stops[0]).cgColor)
+                c.setLineWidth(16); c.setLineJoin(.round)
+                c.addPath(path); c.drawPath(using: .eoFillStroke)
+            } else {
+                c.addPath(path); c.clip(using: .evenOdd)
+                c.drawLinearGradient(gradient(stops, [0, 1]), start: CGPoint(x: 0, y: 330), end: CGPoint(x: 0, y: 680),
+                                     options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            }
+            c.endTransparencyLayer()
+            c.restoreGState()
+        }
         // Gloss on the plate: a sheen fading out by the middle, and a hairline of light on the edge.
         c.saveGState()
         c.addEllipse(in: CGRect(x: -100, y: -330, width: 1224, height: 760)); c.clip()
@@ -208,8 +240,8 @@ enum Brand {
     }
 
     /// The menu bar icon: the shield in one colour, so macOS can tint it for
-    /// light and dark menu bars. Solid when the guard is on; an outline with
-    /// a slash when it is off. The monogram is too fine to draw this small.
+    /// light and dark menu bars. Solid with the JL cut out when the guard is
+    /// on; an outline with a slash when it is off.
     static func menuBarIcon(on: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
@@ -217,7 +249,11 @@ enum Brand {
             c.setStrokeColor(NSColor.black.cgColor); c.setFillColor(NSColor.black.cgColor)
             c.setLineJoin(.round); c.setLineCap(.round)
             if on {
+                // Solid shield with the JL cut out, so the menu bar shows through the letters.
                 c.addPath(shield()); c.fillPath()
+                c.setBlendMode(.clear)
+                c.addPath(letterJ(.straight)); c.addPath(letterL(.straight)); c.fillPath()
+                c.setBlendMode(.normal)
             } else {
                 c.setLineWidth(56)
                 c.addPath(shield().copy(using: [CGAffineTransform(translationX: 512, y: 526).scaledBy(x: 0.9, y: 0.9).translatedBy(x: -512, y: -526)])!)
