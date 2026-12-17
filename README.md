@@ -235,6 +235,7 @@ The pieces:
 |---|---|
 | `mac/Sources/LookoutCore/` | The rules: what counts, what changed, the log. No UI, fully tested. |
 | `mac/Sources/Lookout/` | The app: screen capture (ScreenCaptureKit), the Core ML detector, the cover and the menu. |
+| `mac/Sources/Lookout/Brand.swift` | The look: colours, fonts, glossy buttons, and the eye drawn for the app and menu bar icons. `Lookout --make-icon` redraws `mac/assets/icon-1024.png`; `Lookout --demo cover` shows a screen for four seconds. |
 | `mac/assets/NudeNet320n.mlpackage` | NudeNet's 320n detector converted to Core ML by `tools/convert_model.py`. |
 | `mac/assets/local/` | Not in git: the optional stronger models (see below). |
 | `mac/assets/scene-words-src.json` | The phrases the scene model compares a picture to. |
@@ -303,6 +304,9 @@ Lookout is free software under the [GNU AGPL-3.0](LICENSE).
   notAI-tech (AGPL-3.0), converted to Core ML.
 - The optional scene model is Apple's [MobileCLIP](https://github.com/apple/ml-mobileclip),
   under Apple's own licence; Lookout doesn't ship it.
+- The screens are set in [Instrument Serif](https://github.com/Instrument/instrument-serif)
+  and [Public Sans](https://github.com/uswds/public-sans), both under the SIL
+  Open Font License (`mac/assets/fonts/`).
 - Website blocking uses [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome)
   (GPL-3.0), downloaded from AdGuard's own releases at setup, and
   [Cloudflare for Families](https://one.one.one.one/family/).

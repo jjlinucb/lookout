@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var blockingBusy = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        Brand.registerFonts()
         // One Lookout at a time.
         let me = ProcessInfo.processInfo.processIdentifier
         if NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
@@ -62,9 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func rebuildMenu() {
         let on = guardian?.state.on ?? false
         let paused = (guardian?.state.pausedUntil ?? .distantPast) > Date()
-        let image = NSImage(systemSymbolName: on ? "eye" : "eye.slash", accessibilityDescription: "Lookout")
-        image?.isTemplate = true
-        status.button?.image = image
+        status.button?.image = Brand.menuBarIcon(on: on)
 
         menu.removeAllItems()
         func line(_ title: String) { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.isEnabled = false; menu.addItem(i) }

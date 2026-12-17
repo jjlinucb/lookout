@@ -20,6 +20,47 @@ if args.count == 4, args[1] == "--compile-model" {
     }
 }
 
+// `Lookout --make-icon OUT.png` draws the app icon (kept in assets/icon-1024.png);
+// `--make-menu-icon OUT.png` draws the menu bar icons, on and off, enlarged to look at.
+func writePNG(_ image: CGImage, _ path: String) {
+    let rep = NSBitmapImageRep(cgImage: image)
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+}
+if args.count == 3, args[1] == "--make-icon" {
+    MainActor.assumeIsolated { Brand.appIcon().map { writePNG($0, args[2]) } }
+    exit(0)
+}
+if args.count == 3, args[1] == "--make-menu-icon" {
+    MainActor.assumeIsolated {
+        let out = NSImage(size: NSSize(width: 440, height: 160), flipped: false) { _ in
+            NSColor.white.setFill(); NSRect(x: 0, y: 0, width: 440, height: 160).fill()
+            Brand.menuBarIcon(on: true).draw(in: NSRect(x: 0, y: 0, width: 220, height: 160))
+            Brand.menuBarIcon(on: false).draw(in: NSRect(x: 220, y: 0, width: 220, height: 160))
+            return true
+        }
+        out.cgImage(forProposedRect: nil, context: nil, hints: nil).map { writePNG($0, args[2]) }
+    }
+    exit(0)
+}
+
+// `Lookout --demo cover|curfew|notice`: show one screen for four seconds, to
+// look at the design without waiting for a flag or the curfew.
+if args.count == 3, args[1] == "--demo" {
+    MainActor.assumeIsolated {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Brand.registerFonts()
+        let cover = Cover(), curfew = CurfewScreen()
+        switch args[2] {
+        case "cover": cover.show("Lookout covered this screen", pauseMinutes: 10)
+        case "curfew": curfew.show(until: "7:00 AM", passMinutes: 30)
+        default: curfew.showNotice("Curfew starts in 15 minutes")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { exit(0) }
+        app.run()
+    }
+}
+
 // `Lookout --scan-image FILE`: run the detector on one picture and print what
 // it finds, to check the model without anything on screen.
 if args.count == 3, args[1] == "--scan-image" {

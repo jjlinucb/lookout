@@ -15,10 +15,10 @@ final class CurfewScreen {
         override var canBecomeKey: Bool { true }
     }
 
-    private static func label(_ text: String, size: CGFloat, weight: NSFont.Weight = .regular) -> NSTextField {
+    private static func label(_ text: String, font: NSFont, color: NSColor? = nil) -> NSTextField {
         let l = NSTextField(labelWithString: text)
-        l.font = .systemFont(ofSize: size, weight: weight)
-        l.textColor = NSColor(white: 0.9, alpha: 1)
+        l.font = font
+        l.textColor = color ?? Brand.inkDark
         l.alignment = .center
         return l
     }
@@ -39,29 +39,21 @@ final class CurfewScreen {
             let f = screen.frame
             let w = Panel(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             w.level = .screenSaver
-            w.backgroundColor = NSColor(red: 0.05, green: 0.07, blue: 0.13, alpha: 1)
+            w.backgroundColor = Brand.paperDark
             w.isOpaque = true
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
             w.setFrame(f, display: false)
 
-            let clock = Self.label(Self.time(), size: 64, weight: .light)
-            clock.frame = NSRect(x: 0, y: f.height / 2 + 30, width: f.width, height: 80)
+            let clock = Self.label(Self.time(), font: Brand.title(84))
+            clock.frame = NSRect(x: 0, y: f.height / 2 + 24, width: f.width, height: 104)
             clocks.append(clock)
-            let words = Self.label("Rest now. See you at \(end).", size: 26)
+            let words = Self.label("Rest now. See you at \(end).", font: Brand.body(22), color: Brand.ink2Dark)
             words.frame = NSRect(x: 0, y: f.height / 2 - 30, width: f.width, height: 40)
+            let b = Brand.button("Working late (\(passMinutes) min)", .quietDark,
+                frame: NSRect(x: f.width / 2 - 130, y: f.height / 2 - 110, width: 260, height: 44),
+                target: self, action: #selector(passClicked))
 
-            let b = NSButton(title: "", target: self, action: #selector(passClicked))
-            b.isBordered = false
-            b.attributedTitle = NSAttributedString(string: "Working late (\(passMinutes) min)", attributes: [
-                .foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 17, weight: .medium)])
-            b.wantsLayer = true
-            b.layer?.backgroundColor = NSColor(white: 1, alpha: 0.08).cgColor
-            b.layer?.borderColor = NSColor(white: 0.85, alpha: 1).cgColor
-            b.layer?.borderWidth = 1.5
-            b.layer?.cornerRadius = 10
-            b.frame = NSRect(x: f.width / 2 - 130, y: f.height / 2 - 110, width: 260, height: 44)
-
-            [clock, words, b].forEach { w.contentView?.addSubview($0) }
+            [Brand.seamView(width: f.width, y: f.height - 3), clock, words, b].forEach { w.contentView?.addSubview($0) }
             w.orderFrontRegardless()
             windows.append(w)
         }
@@ -82,19 +74,23 @@ final class CurfewScreen {
                        width: size.width, height: size.height)
         let w = Panel(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         w.level = .statusBar
-        w.backgroundColor = NSColor(red: 0.05, green: 0.07, blue: 0.13, alpha: 0.95)
+        w.backgroundColor = .clear
         w.isOpaque = false
         w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         w.contentView?.wantsLayer = true
         w.contentView?.layer?.cornerRadius = 12
-        let l = Self.label(text, size: 16, weight: .medium)
+        w.contentView?.layer?.masksToBounds = true
+        w.contentView?.layer?.backgroundColor = Brand.surfaceDark.withAlphaComponent(0.97).cgColor
+        w.contentView?.layer?.borderWidth = 1
+        w.contentView?.layer?.borderColor = Brand.ruleDark.cgColor
+        let l = Self.label(text, font: Brand.body(15, bold: true))
         l.frame = NSRect(x: 16, y: 20, width: size.width - 72, height: 24)
         let x = NSButton(title: "", target: self, action: #selector(closeNotice))
         x.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close")
-        x.contentTintColor = .white
+        x.contentTintColor = Brand.inkDark
         x.isBordered = false
         x.frame = NSRect(x: size.width - 48, y: 16, width: 32, height: 32)
-        [l, x].forEach { w.contentView?.addSubview($0) }
+        [Brand.seamView(width: size.width, y: size.height - 3), l, x].forEach { w.contentView?.addSubview($0) }
         w.orderFrontRegardless()
         notice = w
         Task { [weak self] in

@@ -34,7 +34,7 @@ final class Cover {
             let f = screen.frame
             let w = Panel(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             w.level = .screenSaver
-            w.backgroundColor = .black
+            w.backgroundColor = Brand.paperDark
             w.isOpaque = true
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
             w.setFrame(f, display: false)
@@ -44,44 +44,34 @@ final class Cover {
                 back.image = NSImage(cgImage: image, size: f.size)
                 back.imageScaling = .scaleAxesIndependently
                 w.contentView?.addSubview(back)
-                // A dark tint so the white words read on a blurred white page.
+                // An umber tint so the words read on a blurred white page.
                 let tint = NSView(frame: NSRect(origin: .zero, size: f.size))
                 tint.wantsLayer = true
-                tint.layer?.backgroundColor = NSColor(white: 0, alpha: 0.55).cgColor
+                tint.layer?.backgroundColor = Brand.scrim.cgColor
                 w.contentView?.addSubview(tint)
             }
+            w.contentView?.addSubview(Brand.seamView(width: f.width, y: f.height - 3))
 
             let label = NSTextField(labelWithString: message)
-            label.font = .systemFont(ofSize: 28)
-            label.textColor = .white
+            label.font = Brand.title(36)
+            label.textColor = Brand.inkDark
             label.alignment = .center
             label.frame = NSRect(x: 0, y: f.height / 2 - 30, width: f.width, height: 60)
             w.contentView?.addSubview(label)
 
+            // Continue is the main way on; Wrong flag is the quiet one beside it.
             let mid = f.width / 2
-            let buttons: [(String, Selector, CGFloat)] = [
-                ("Continue", #selector(continueClicked), mid - 265),
-                ("Wrong flag: pause \(pauseMinutes) min", #selector(wrongFlagClicked), mid + 15),
-            ]
-            // Drawn by hand: the standard grey buttons all but vanish on black.
-            for (title, action, x) in buttons {
-                let b = NSButton(title: "", target: self, action: action)
-                b.isBordered = false
-                b.attributedTitle = NSAttributedString(string: title, attributes: [
-                    .foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 17, weight: .medium)])
-                b.wantsLayer = true
-                b.layer?.backgroundColor = NSColor(white: 0.18, alpha: 1).cgColor
-                b.layer?.borderColor = NSColor(white: 0.85, alpha: 1).cgColor
-                b.layer?.borderWidth = 1.5
-                b.layer?.cornerRadius = 10
-                b.frame = NSRect(x: x, y: f.height / 2 - 100, width: 250, height: 44)
-                w.contentView?.addSubview(b)
-            }
-            // A white X in the top right corner, the same as Continue.
+            w.contentView?.addSubview(Brand.button("Continue", .primary,
+                frame: NSRect(x: mid - 265, y: f.height / 2 - 100, width: 250, height: 44),
+                target: self, action: #selector(continueClicked)))
+            w.contentView?.addSubview(Brand.button("Wrong flag: pause \(pauseMinutes) min", .quiet,
+                frame: NSRect(x: mid + 15, y: f.height / 2 - 100, width: 250, height: 44),
+                target: self, action: #selector(wrongFlagClicked)))
+            // An X in the top right corner, the same as Continue.
             let x = NSButton(title: "", target: self, action: #selector(continueClicked))
             x.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: "Close")?
                 .withSymbolConfiguration(.init(pointSize: 28, weight: .semibold))
-            x.contentTintColor = .white
+            x.contentTintColor = Brand.inkDark
             x.isBordered = false
             x.frame = NSRect(x: f.width - 84, y: f.height - 84, width: 56, height: 56)
             w.contentView?.addSubview(x)

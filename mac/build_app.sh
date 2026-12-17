@@ -73,6 +73,8 @@ cp ../blocking/lookout-blocking.sh ../blocking/common.sh ../blocking/wifi-login.
     ../blocking/AdGuardHome.template.yaml ../blocking/curated.txt "$APP/Contents/Resources/blocking/"
 cp ../watchdog/lookout-watchdog.sh "$APP/Contents/Resources/watchdog/"
 cp ../LICENSE "$APP/Contents/Resources/LICENSE.txt"
+# The two brand fonts (SIL Open Font License), registered by the app at launch.
+mkdir -p "$APP/Contents/Resources/fonts" && cp assets/fonts/* "$APP/Contents/Resources/fonts/"
 
 ICONSET=.build/AppIcon.iconset
 rm -rf "$ICONSET" && mkdir -p "$ICONSET"
