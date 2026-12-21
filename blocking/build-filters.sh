@@ -7,7 +7,9 @@
 # curated.txt, the hand-picked newer sites the public lists miss. Each name becomes an
 # AdGuard rule (||example.com^), which also blocks every subdomain, so a name
 # whose parent is already listed (here or in an earlier file) is dropped. If
-# every download for a file fails, that file keeps its last version.
+# every download for a file fails, that file keeps its last version. curated.txt
+# doesn't count as a download: rebuilding adult-1 from it alone would throw away
+# every public list.
 # Plain bash, curl and awk: a fresh Mac has no Python.
 
 set -uo pipefail
@@ -83,19 +85,21 @@ for stage in 1 2 3; do
     var="STAGE_$stage"; urls=${!var}
     raw=$(mktemp); got=0; total=0
     while IFS= read -r url; do
-        total=$((total + 1))
+        [[ $url == file://* ]] || total=$((total + 1))
         # Plain Cloudflare DNS for the downloads: the filter's own upstream
         # (Cloudflare for Families) blocks nsfw.oisd.nl.
         if curl -fsSL -m 180 --doh-url https://1.1.1.1/dns-query -A lookout-build-filters/1.0 "$url" >> "$raw"; then
-            echo >> "$raw"; got=$((got + 1))
+            echo >> "$raw"
+            [[ $url == file://* ]] || got=$((got + 1))
         else
             echo "  adult-$stage: skipped $url"
         fi
     done <<< "$urls"
     file="$OUT/adult-$stage.txt"
-    if [[ $got -eq 0 ]]; then
+    if [[ $got -eq 0 && -f $file ]]; then
         echo "adult-$stage: nothing downloaded; kept the previous file"
-        [[ -f $file ]] || echo "! adult-$stage: no list could be downloaded yet." > "$file"
+    elif [[ ! -s $raw ]]; then
+        echo "! adult-$stage: no list could be downloaded yet." > "$file"
     else
         tmp="$file.tmp"
         { echo "! adult-$stage: $got of $total public lists. Built $(date +%F) by Lookout's build-filters.sh."

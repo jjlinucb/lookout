@@ -30,6 +30,39 @@ check "curated: no safe site slips in" '[[ $cur != *google* && $cur != *github.c
 check "curated: build-filters reads it in adult-1" 'grep -q "^STAGE_1=\"file://\$HERE/curated.txt" "$HERE/build-filters.sh"'
 check "curated: install and the app bundle carry it" 'grep -q "curated.txt" "$HERE/lookout-blocking.sh" && grep -q "curated.txt" "$HERE/../mac/build_app.sh"'
 
+# --- list builder downloads ---
+# A fake curl: file:// works, every web download fails.
+mkdir -p "$T/bin" "$T/bf"
+printf '#!/bin/bash\nfor a; do u=$a; done\n[[ $u == file://* ]] && exec cat "${u#file://}"\nexit 6\n' > "$T/bin/curl"
+chmod +x "$T/bin/curl"
+{ echo "! adult-1: 4 of 4 public lists."; for i in $(seq 1 2000); do echo "||site$i.example^"; done; } > "$T/bf/adult-1.txt"
+cp "$T/bf/adult-1.txt" "$T/bf/adult-1.before"
+PATH="$T/bin:$PATH" "$HERE/build-filters.sh" "$T/bf" > /dev/null
+check "lists: every download fails: adult-1 keeps its last good file" 'cmp -s "$T/bf/adult-1.txt" "$T/bf/adult-1.before"'
+rm -f "$T"/bf/*
+PATH="$T/bin:$PATH" "$HERE/build-filters.sh" "$T/bf" > /dev/null
+check "lists: first build with every download failing still blocks the curated sites" 'grep -q "^||nomi.ai^" "$T/bf/adult-1.txt"'
+
+# --- health check: turning back on after it switched the filter off ---
+# do_health and do_on run with the Mac's commands stubbed. Lookups fail on
+# the first try, the way Tailscale DNS skipped the filter on 2026-12-14.
+sed -n '/^do_on() {/,/^}/p; /^do_health() {/,/^}/p' "$HERE/lookout-blocking.sh" > "$T/h.sh"
+health() {
+    bash -c '
+        ROOT=$1; STATE=$1/health.state; BACKUP=$1/dns-before.txt
+        need_root() { :; }; say() { :; }; notify_user() { :; }; flush_dns() { :; }; sleep() { :; }
+        answering() { :; }; services() { echo Wi-Fi; }
+        networksetup() { [[ ${3:-} == 127.0.0.1 ]] && touch "$ROOT/on"; return 0; }
+        filter_on() { [[ -f $ROOT/on ]]; }; do_off() { rm -f "$ROOT/on"; }
+        healthy() { [[ -f $ROOT/healthy ]]; }
+        source "$ROOT/h.sh"; do_health' _ "$T" > /dev/null
+}
+rm -f "$T/on" "$T/healthy"; printf 'fails=0\nauto_off=1\n' > "$T/health.state"
+health
+check "health: a failed switch back on keeps retrying" 'grep -q "^auto_off=1" "$T/health.state" 2>/dev/null'
+touch "$T/healthy"; health
+check "health: retries until a filtered lookup works" '[[ -f $T/on && ! -f $T/health.state ]]'
+
 # --- timeouts ---
 source "$HERE/common.sh"
 start=$SECONDS; with_timeout 1 sleep 5; rc=$?

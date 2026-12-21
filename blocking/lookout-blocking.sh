@@ -183,10 +183,12 @@ do_on() {
         networksetup -setdnsservers "$svc" 127.0.0.1
         echo "  $svc -> 127.0.0.1 (was: ${cur:-network default})"
     done < <(services)
-    rm -f "$STATE"
     flush_dns; sleep 3
     echo "Checking (3-second timeouts)..."
     if healthy; then
+        # Clear the health state only now: if this was the health check's
+        # retry and it failed, auto_off stays set and it tries again.
+        rm -f "$STATE"
         say "on: this Mac's DNS goes through the filter"
         return 0
     fi
