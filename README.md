@@ -106,9 +106,9 @@ want to change, then quit and reopen Lookout. For example:
 | `exposed_threshold` | 0.40 | How sure the detector must be that a part is explicit nudity |
 | `exposed_strong_at` | 0.65 | An explicit part this strong flags at once; below it, a part flags when a second part shows in the same check or it is still there `exposed_frames_needed` checks in a row |
 | `exposed_frames_needed` | 2 | Checks in a row before a middling explicit part counts (1 at curfew) |
-| `part_bars` | `{"SCENE_REVEALING": 0.7}` | A bar for one part in place of its kind's threshold, e.g. `{"BUTTOCKS_EXPOSED": 0.5}`. Yours add to the default |
+| `part_bars` | `{"SCENE_REVEALING": 0.9}` | A bar for one part in place of its kind's threshold, e.g. `{"BUTTOCKS_EXPOSED": 0.5}`. Yours add to the default |
 | `scene_backing` | 0.3 | With the scene model installed, a revealing body part counts only when the scene share for the same look is this much or more. 0 turns it off |
-| `close_scene_at` | 0.9 | A flag from the scene model alone only covers the screen; at this share or more it also closes the tab |
+| `close_scene_at` | 0.9 | A flag from the scene model alone only covers the screen; at this share or more it also closes the tab. At the default bars every scene-only flag closes |
 | `revealing_threshold` | 0.55 | The same for revealing images |
 | `revealing_frames_needed` | 2 | Checks in a row before a revealing image counts, unless two different revealing parts show at once |
 | `cover_seconds` | 3 | How long the cover stays up if you don't press a button |
@@ -282,13 +282,15 @@ should flag (lingerie, bikinis, cheerleaders, cleavage, corsets) and 361
 should not (football, basketball, chess, tennis, meetings, screenshots,
 portraits, brides, dresses, ballet and more). Each picture is turned into the
 models' numbers and deleted; only the numbers are kept. The rule was tuned on
-three fifths and scored once on the 212 held out (2026-12-15):
+three fifths and scored on the 212 held out, once on 2026-12-15 and again on
+2026-12-26 after the scene bar went from 0.7 to 0.9, because the scene model
+alone raised most of the false alarms in daily use:
 
 | | Caught | False alarms |
 |---|---|---|
 | Small detector alone | 38 of 85 (45%) | 6 of 127 (5%) |
-| Both stronger models, picture up close | 79 of 85 (93%) | 9 of 127 (7%) |
-| Both stronger models, picture small on a big screen | 62 of 85 (73%) | 14 of 127 (11%) |
+| Both stronger models, picture up close | 73 of 85 (86%) | 7 of 127 (6%) |
+| Both stronger models, picture small on a big screen | 58 of 85 (68%) | 10 of 127 (8%) |
 
 Chess, meetings, screenshots, websites, football and landscapes raised no
 false alarm; most false alarms were women's dresses and portraits.

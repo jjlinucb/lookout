@@ -20,11 +20,11 @@ public struct Settings: Codable, Equatable {
     /// {"BUTTOCKS_EXPOSED": 0.5, "FEMALE_BREAST_COVERED": 0.6}.
     /// The scene model's bar is here by default; a file's `part_bars` adds to
     /// or replaces these one part at a time.
-    public var partBars: [String: Float] = [sceneRevealing: 0.7]
+    public var partBars: [String: Float] = [sceneRevealing: 0.9]
     /// With a scene model installed, a revealing body part counts only when
     /// the scene share for the same look is this much or more. 0 turns it off.
     public var sceneBacking: Float = 0.3
-    /// A scene alone only covers; it closes the tab at this share or more.
+    /// A flag from the scene alone closes the tab at this share or more, else only covers.
     public var closeSceneAt: Float = 0.9
     /// Revealing: lingerie, swimsuits, suggestive poses. Needs several frames
     /// in a row so a single misread doesn't close a tab, unless two different

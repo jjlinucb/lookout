@@ -34,7 +34,7 @@ import Testing
 
     @Test func aSceneAloneWaitsButWithABodyPartFlagsAtOnce() {
         var j = Judge(Settings())
-        #expect(j.judge([Hit(sceneRevealing, 0.69)]) == nil)
+        #expect(j.judge([Hit(sceneRevealing, 0.89)]) == nil)
         #expect(j.judge([Hit(sceneRevealing, 0.9)]) == nil)
         #expect(j.judge([Hit(sceneRevealing, 0.9)])?.0 == .revealing)
         j.reset()
@@ -52,7 +52,7 @@ import Testing
 
     @Test func aFilesPartBarsAddToTheDefaults() throws {
         let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"part_bars": {"BELLY_EXPOSED": 0.6}}"#.utf8))
-        #expect(s.partBars == [sceneRevealing: 0.7, "BELLY_EXPOSED": 0.6])
+        #expect(s.partBars == [sceneRevealing: 0.9, "BELLY_EXPOSED": 0.6])
     }
 
     @Test func wordsReadFromJSON() throws {
